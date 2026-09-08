@@ -1,0 +1,126 @@
+.tickets-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) 1fr;
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .tickets-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.selectors {
+  display: flex;
+  flex-direction: column;
+}
+
+.seat-panel-title {
+  margin: 0 0 var(--space-md);
+  color: var(--color-primary-dark);
+  font-size: 1.05rem;
+}
+
+.seat-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 8), minmax(32px, 1fr));
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.seat {
+  aspect-ratio: 1;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-tint);
+  color: var(--color-primary-dark);
+  font-size: 0.65rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.seat:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.seat-selected {
+  background-color: var(--color-primary);
+  color: var(--color-white);
+  border-color: var(--color-primary-dark);
+}
+
+.seat-taken {
+  background-color: var(--color-border);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.seat-legend {
+  display: flex;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-lg);
+}
+
+.seat-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background-color: var(--color-surface-tint);
+  border: 1px solid var(--color-border);
+  vertical-align: middle;
+  margin-right: var(--space-xs);
+}
+
+.seat-swatch-selected {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary-dark);
+}
+
+.seat-swatch-taken {
+  background-color: var(--color-border);
+}
+
+.buy-btn {
+  width: 100%;
+}
+
+.my-tickets {
+  margin-top: var(--space-lg);
+}
+
+.page-subtitle-title {
+  margin: 0 0 var(--space-md);
+  color: var(--color-primary-dark);
+  font-size: 1.05rem;
+}
+
+.ticket-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.ticket-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  flex-wrap: wrap;
+}
+
+.ticket-date {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}

@@ -1,0 +1,20 @@
+<header class="shell-header">
+  <p class="brand">
+    <span class="brand-emoji">🎬</span>
+    Cine Astral
+  </p>
+
+  <nav class="shell-nav">
+    <a class="nav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Cartelera</a>
+    <a class="nav-link" routerLink="/tickets" routerLinkActive="active">Tickets</a>
+    <a class="nav-link" routerLink="/usuarios" routerLinkActive="active">Usuarios</a>
+  </nav>
+</header>
+
+<main class="shell-main">
+  <router-outlet></router-outlet>
+</main>
+
+<footer class="shell-footer">
+  Cine Astral · Cinema Manager
+</footer>

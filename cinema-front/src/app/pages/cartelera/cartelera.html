@@ -1,0 +1,47 @@
+<section>
+  <h1 class="page-title">🍿 Cartelera</h1>
+  <p class="page-subtitle">Elegí una película para ver sus funciones disponibles.</p>
+
+  <div class="movie-grid">
+    @for (movie of movies(); track movie.id) {
+      <article class="movie-card" [class.selected]="selectedMovieId() === movie.id">
+        <div class="movie-card-body">
+          <h2 class="movie-title">{{ movie.title }}</h2>
+          <p class="movie-meta">
+            {{ movie.genre }} · {{ movie.lengthMin }} min · {{ movie.classification }}
+          </p>
+        </div>
+        <button class="btn btn-primary" (click)="loadFunctionsForMovie(movie)">
+          Ver funciones
+        </button>
+      </article>
+    } @empty {
+      <p class="empty-state">Cargando cartelera…</p>
+    }
+  </div>
+
+  @if (selectedMovieTitle() !== null) {
+    <div class="functions-panel">
+      <h2 class="functions-title">🎟️ Funciones — {{ selectedMovieTitle() }}</h2>
+
+      @if (loadingFunctions()) {
+        <p class="empty-state">Buscando funciones…</p>
+      } @else {
+        <ul class="functions-list">
+          @for (func of movieFunctions(); track func.id) {
+            <li class="function-row">
+              <span class="function-time">{{ func.startTime | date:'short' }}</span>
+              <span class="function-room">Sala {{ func.room.name }}</span>
+              <span class="function-price">${{ func.price }}</span>
+              <a class="btn btn-secondary" routerLink="/tickets" [queryParams]="{ functionId: func.id }">
+                Comprar entrada
+              </a>
+            </li>
+          } @empty {
+            <li class="empty-state">No hay funciones programadas para esta película todavía.</li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</section>

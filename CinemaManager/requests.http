@@ -1,0 +1,83 @@
+###Comprar entrada
+#POST http://localhost:8080/api/tickets/buy
+#Content-Type: application/json
+#
+#{
+#  "userId": 2,
+#  "functionId": 1,
+#  "rowNumber": 2,
+#  "colNumber": 1
+#}
+
+###POST http://localhost:8080/api/users
+
+###-----------------------------------
+### Crear una Función (Película 1, Sala 1)
+#POST http://localhost:8080/api/functions/movie/1/room/1
+#Content-Type: application/json
+#
+#{
+#  "startTime": "2026-10-25T20:00:00",
+#  "price": 2500
+#}
+#
+#### Ver las Funciones Creadas
+#GET http://localhost:8080/api/functions
+
+###-----------------------------------
+### Prueba 1: Película Demasiado Corta
+#POST http://localhost:8080/api/movies
+#Content-Type: application/json
+#
+#{
+#  "title": "Cortometraje de prueba",
+#  "lengthMin": 5,
+#  "genre": "Drama",
+#  "classification": "ATP"
+#}
+#
+####
+#
+#### Prueba 2: Película de Terror (+18)
+#POST http://localhost:8080/api/movies
+#Content-Type: application/json
+#
+#{
+#  "title": "El Conjuro",
+#  "lengthMin": 112,
+#  "genre": "Terror",
+#  "classification": "ATP"
+#}
+
+###-----------------------------------
+### Obtener todas las películas
+#GET http://localhost:8080/api/movies
+#Accept: application/json
+#
+#
+#
+### Crear una película nueva
+#POST http://localhost:8080/api/movies
+#Content-Type: application/json
+#
+#{
+#  "title": "Interstellar",
+#  "lengthMin": 169,
+#  "genre": "Sci-Fi",
+#  "classification": "ATP"
+#}
+
+###-----------------------------------
+### Ver mis entradas (Usuario 1)
+#GET http://localhost:8080/api/tickets/user/1
+
+### Intento Hacker (Comprar asiento ocupado)
+POST http://localhost:8080/api/tickets/buy
+Content-Type: application/json
+
+{
+  "userId": 2,
+  "functionId": 1,
+  "rowNumber": 5,
+  "colNumber": 5
+}

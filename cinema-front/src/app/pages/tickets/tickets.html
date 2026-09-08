@@ -1,0 +1,98 @@
+<section>
+  <h1 class="page-title">🎟️ Comprar entradas</h1>
+  <p class="page-subtitle">Elegí quién compra, la función y el asiento.</p>
+
+  <div class="tickets-layout">
+    <div class="card selectors">
+      <div class="field">
+        <label for="user-select">¿Quién compra?</label>
+        <select id="user-select" (change)="onUserChange($event)">
+          <option value="" [selected]="selectedUserId() === null">Elegí un usuario</option>
+          @for (u of users(); track u.id) {
+            <option [value]="u.id" [selected]="selectedUserId() === u.id">{{ u.name }} ({{ u.email }})</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="function-select">Función</label>
+        <select id="function-select" (change)="onFunctionChange($event)">
+          <option value="" [selected]="selectedFunctionId() === null">Elegí una función</option>
+          @for (f of functions(); track f.id) {
+            <option [value]="f.id" [selected]="selectedFunctionId() === f.id">
+              {{ f.movie.title }} · Sala {{ f.room.name }} · {{ f.startTime | date:'short' }}
+            </option>
+          }
+        </select>
+      </div>
+
+      @if (message(); as msg) {
+        <p class="alert" [class.alert-success]="msg.type === 'success'" [class.alert-error]="msg.type === 'error'">
+          {{ msg.text }}
+        </p>
+      }
+    </div>
+
+    <div class="card seat-panel">
+      @if (selectedFunction(); as func) {
+        <h2 class="seat-panel-title">Sala {{ func.room.name }} — elegí tu asiento</h2>
+
+        <div class="seat-grid" [style.--cols]="seatCols().length">
+          @for (row of seatRows(); track row) {
+            @for (col of seatCols(); track col) {
+              <button
+                type="button"
+                class="seat"
+                [class.seat-taken]="isOccupied(row, col)"
+                [class.seat-selected]="isSelected(row, col)"
+                [disabled]="isOccupied(row, col)"
+                (click)="selectSeat(row, col)"
+              >
+                {{ row }}-{{ col }}
+              </button>
+            }
+          }
+        </div>
+
+        <div class="seat-legend">
+          <span><span class="seat-swatch"></span> Disponible</span>
+          <span><span class="seat-swatch seat-swatch-selected"></span> Seleccionado</span>
+          <span><span class="seat-swatch seat-swatch-taken"></span> Ocupado</span>
+        </div>
+
+        <button
+          class="btn btn-primary buy-btn"
+          [disabled]="!selectedSeat() || !selectedUserId() || buying()"
+          (click)="confirmPurchase()"
+        >
+          @if (buying()) { Comprando… } @else { Comprar entrada }
+        </button>
+      } @else {
+        <p class="empty-state">Elegí una función para ver el mapa de asientos.</p>
+      }
+    </div>
+  </div>
+
+  @if (selectedUserId() !== null) {
+    <div class="card my-tickets">
+      <h2 class="page-subtitle-title">Mis tickets</h2>
+
+      @if (loadingTickets()) {
+        <p class="empty-state">Cargando tickets…</p>
+      } @else {
+        <ul class="ticket-list">
+          @for (t of myTickets(); track t.ticketId) {
+            <li class="ticket-row">
+              <strong>{{ t.movieTitle }}</strong>
+              <span>Sala {{ t.roomName }}</span>
+              <span>Fila {{ t.rowNumber }}, Columna {{ t.colNumber }}</span>
+              <span class="ticket-date">{{ t.purchaseDate | date:'short' }}</span>
+            </li>
+          } @empty {
+            <li class="empty-state">Todavía no compraste entradas.</li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,161 @@
+/* Sistema de diseño — Cine Astral (cinema-front) */
+
+:root {
+  /* Paleta de marca */
+  --color-primary: #00BFFF;        /* acciones principales, links activos */
+  --color-primary-light: #80D2FF;  /* hover suave, badges, botones secundarios */
+  --color-primary-dark: #005B7F;   /* header, footer, texto destacado */
+  --color-surface-tint: #E0F7FA;   /* fondo general de la app */
+
+  /* Neutros derivados (no forman parte de la paleta de marca) */
+  --color-white: #FFFFFF;
+  --color-text: #12303B;
+  --color-text-muted: #5C7A85;
+  --color-border: #C9EAF2;
+
+  /* Semántico puntual */
+  --color-danger: #D64545;
+  --color-success: #2E9E6C;
+
+  /* Tipografía */
+  --font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+
+  /* Espaciado */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+
+  /* Forma */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --shadow-card: 0 2px 8px rgba(0, 91, 127, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-surface-tint);
+  color: var(--color-text);
+}
+
+button {
+  font-family: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+/* Componentes compartidos entre páginas */
+
+.page-title {
+  margin: 0 0 var(--space-xs);
+  color: var(--color-primary-dark);
+}
+
+.page-subtitle {
+  margin: 0 0 var(--space-lg);
+  color: var(--color-text-muted);
+}
+
+.empty-state {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.btn {
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: var(--space-sm) var(--space-md);
+  font-size: 0.9rem;
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background-color: var(--color-primary);
+  color: var(--color-white);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--color-primary-dark);
+}
+
+.btn-secondary {
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--color-primary);
+  color: var(--color-white);
+}
+
+.alert {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  margin-bottom: var(--space-md);
+}
+
+.alert-success {
+  background-color: rgba(46, 158, 108, 0.12);
+  color: var(--color-success);
+  border: 1px solid var(--color-success);
+}
+
+.alert-error {
+  background-color: rgba(214, 69, 69, 0.10);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.field label {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.field select {
+  padding: var(--space-sm);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  font-family: inherit;
+  font-size: 0.95rem;
+  background-color: var(--color-white);
+  color: var(--color-text);
+}
+
+.card {
+  background-color: var(--color-white);
+  border-radius: var(--radius-md);
+  padding: var(--space-lg);
+  box-shadow: var(--shadow-card);
+}

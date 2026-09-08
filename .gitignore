@@ -1,0 +1,51 @@
+# ============================================================
+#  CinemaClub — .gitignore raíz (monorepo)
+#  Backend:  CinemaManager/  (Java 21 · Maven · Spring Boot)
+#  Frontend: cinema-front/   (Angular)
+# ============================================================
+
+# ---- Sistema operativo ----
+.DS_Store
+Thumbs.db
+
+# ---- IntelliJ IDEA ----
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# ---- VS Code (se mantienen los archivos de config compartidos) ----
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/mcp.json
+
+# ---- Java / Maven (CinemaManager) ----
+target/
+build/
+!.mvn/wrapper/maven-wrapper.jar
+*.log
+hs_err_pid*
+
+# ---- Node / Angular (cinema-front) ----
+node_modules/
+dist/
+out-tsc/
+.angular/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ---- Testing / cobertura ----
+/coverage/
+__screenshots__/
+
+# ---- Variables de entorno y secretos (NO commitear) ----
+.env
+.env.*
+!.env.example
+application-local.properties
+*-local.properties

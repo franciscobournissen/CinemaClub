@@ -1,0 +1,21 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { TicketRequest, TicketResponse, PurchasedTicket } from '../models/ticket.model';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class TicketService {
+
+  private http = inject(HttpClient);
+  private apiUrl = 'http://localhost:8080/api/tickets';
+
+  buyTicket(request: TicketRequest): Observable<PurchasedTicket> {
+    return this.http.post<PurchasedTicket>(`${this.apiUrl}/buy`, request);
+  }
+
+  getTicketsByUser(userId: number): Observable<TicketResponse[]> {
+    return this.http.get<TicketResponse[]>(`${this.apiUrl}/user/${userId}`);
+  }
+}
