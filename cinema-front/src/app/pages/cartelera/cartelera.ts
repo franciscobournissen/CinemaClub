@@ -5,11 +5,12 @@ import { MovieService } from '../../services/movie.service';
 import { FunctionService } from '../../services/function.service';
 import { Movie } from '../../models/movie.model';
 import { CinemaFunction } from '../../models/cinema-function.model';
+import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 
 @Component({
   selector: 'app-cartelera',
   standalone: true,
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, RoomLabelPipe],
   templateUrl: './cartelera.html',
   styleUrls: ['./cartelera.css']
 })

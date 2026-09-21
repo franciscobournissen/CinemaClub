@@ -11,6 +11,7 @@ import { CinemaFunction } from '../../models/cinema-function.model';
 import { User } from '../../models/user.model';
 import { TicketResponse } from '../../models/ticket.model';
 import { ApiError } from '../../models/api-error.model';
+import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 
 interface Seat {
   row: number;
@@ -20,7 +21,7 @@ interface Seat {
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, RoomLabelPipe],
   templateUrl: './tickets.html',
   styleUrls: ['./tickets.css']
 })

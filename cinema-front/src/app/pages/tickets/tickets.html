@@ -20,7 +20,7 @@
           <option value="" [selected]="selectedFunctionId() === null">Elegí una función</option>
           @for (f of functions(); track f.id) {
             <option [value]="f.id" [selected]="selectedFunctionId() === f.id">
-              {{ f.movie.title }} · Sala {{ f.room.name }} · {{ f.startTime | date:'short' }}
+              {{ f.movie.title }} · {{ f.room.name | roomLabel }} · {{ f.startTime | date:'short' }}
             </option>
           }
         </select>
@@ -35,7 +35,7 @@
 
     <div class="card seat-panel">
       @if (selectedFunction(); as func) {
-        <h2 class="seat-panel-title">Sala {{ func.room.name }} — elegí tu asiento</h2>
+        <h2 class="seat-panel-title">{{ func.room.name | roomLabel }} — elegí tu asiento</h2>
 
         <div class="seat-grid" [style.--cols]="seatCols().length">
           @for (row of seatRows(); track row) {
@@ -84,7 +84,7 @@
           @for (t of myTickets(); track t.ticketId) {
             <li class="ticket-row">
               <strong>{{ t.movieTitle }}</strong>
-              <span>Sala {{ t.roomName }}</span>
+              <span>{{ t.roomName | roomLabel }}</span>
               <span>Fila {{ t.rowNumber }}, Columna {{ t.colNumber }}</span>
               <span class="ticket-date">{{ t.purchaseDate | date:'short' }}</span>
             </li>

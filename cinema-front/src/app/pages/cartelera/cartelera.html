@@ -1,5 +1,5 @@
 <section>
-  <h1 class="page-title">🍿 Cartelera</h1>
+  <h1 class="page-title">🍿 Películas</h1>
   <p class="page-subtitle">Elegí una película para ver sus funciones disponibles.</p>
 
   <div class="movie-grid">
@@ -31,7 +31,7 @@
           @for (func of movieFunctions(); track func.id) {
             <li class="function-row">
               <span class="function-time">{{ func.startTime | date:'short' }}</span>
-              <span class="function-room">Sala {{ func.room.name }}</span>
+              <span class="function-room">{{ func.room.name | roomLabel }}</span>
               <span class="function-price">${{ func.price }}</span>
               <a class="btn btn-secondary" routerLink="/tickets" [queryParams]="{ functionId: func.id }">
                 Comprar entrada

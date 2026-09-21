@@ -1,20 +1,70 @@
-<header class="shell-header">
-  <p class="brand">
-    <span class="brand-emoji">🎬</span>
-    Cine Astral
-  </p>
+<div class="shell">
+  <header class="topbar">
+    <p class="brand">
+      <span class="brand-emoji">🎬</span>
+      <span class="brand-text">
+        Cine Astral
+        <small class="brand-sub">Gestión</small>
+      </span>
+    </p>
 
-  <nav class="shell-nav">
-    <a class="nav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Cartelera</a>
-    <a class="nav-link" routerLink="/tickets" routerLinkActive="active">Tickets</a>
-    <a class="nav-link" routerLink="/usuarios" routerLinkActive="active">Usuarios</a>
-  </nav>
-</header>
+    <!-- Placeholder hasta que exista login: el rol de gerente todavía no viene del backend. -->
+    <div class="user-chip">
+      <span class="user-avatar" aria-hidden="true">G</span>
+      <span class="user-name">Gerente</span>
+    </div>
+  </header>
 
-<main class="shell-main">
-  <router-outlet></router-outlet>
-</main>
+  <div class="shell-body">
+    <aside class="sidebar">
+      <nav class="sidebar-nav" aria-label="Navegación principal">
+        <a class="side-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="14" y="14" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+          </svg>
+          Dashboard
+        </a>
 
-<footer class="shell-footer">
-  Cine Astral · Cinema Manager
-</footer>
+        <a class="side-link" routerLink="/peliculas" routerLinkActive="active">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18" />
+            <line x1="7" y1="2" x2="7" y2="22" />
+            <line x1="17" y1="2" x2="17" y2="22" />
+            <line x1="2" y1="12" x2="22" y2="12" />
+            <line x1="2" y1="7" x2="7" y2="7" />
+            <line x1="2" y1="17" x2="7" y2="17" />
+            <line x1="17" y1="17" x2="22" y2="17" />
+            <line x1="17" y1="7" x2="22" y2="7" />
+          </svg>
+          Películas
+        </a>
+
+        <a class="side-link" routerLink="/tickets" routerLinkActive="active">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="9" cy="21" r="1" />
+            <circle cx="20" cy="21" r="1" />
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+          </svg>
+          Venta de entradas
+        </a>
+
+        <a class="side-link" routerLink="/usuarios" routerLinkActive="active">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          Usuarios
+        </a>
+      </nav>
+    </aside>
+
+    <main class="shell-main">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>
