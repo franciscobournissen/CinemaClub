@@ -33,4 +33,9 @@ public class TicketController {
         var myTickets = service.getTicketsByUser(userId);
         return ResponseEntity.ok(myTickets);
     }
+
+    @GetMapping("/summary")
+    public ResponseEntity<org.example.dto.SalesSummaryDTO> getSalesSummary() {
+        return ResponseEntity.ok(service.getSalesSummary());
+    }
 }

@@ -4,6 +4,7 @@ import org.example.model.CinemaFunction;
 import org.example.model.Ticket;
 import org.example.model.User;
 import org.example.repository.CinemaFunctionRepository;
+import org.example.repository.CinemaRoomRepository;
 import org.example.repository.TicketRepository;
 import org.example.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -16,11 +17,13 @@ public class TicketService {
     private final TicketRepository ticketRepository;
     private final UserRepository userRepository;
     private final CinemaFunctionRepository functionRepository;
+    private final CinemaRoomRepository roomRepository;
 
-    public TicketService(TicketRepository ticketRepository, UserRepository userRepository, CinemaFunctionRepository functionRepository) {
+    public TicketService(TicketRepository ticketRepository, UserRepository userRepository, CinemaFunctionRepository functionRepository, CinemaRoomRepository roomRepository) {
         this.ticketRepository = ticketRepository;
         this.userRepository = userRepository;
         this.functionRepository = functionRepository;
+        this.roomRepository = roomRepository;
     }
 
     public Ticket buyTicket(Long userId, Long functionId, int row, int col) {
@@ -52,5 +55,45 @@ public class TicketService {
                         ticket.getPurchaseDate()
                 ))
                 .toList();
+    }
+
+    public org.example.dto.SalesSummaryDTO getSalesSummary() {
+
+        List<org.example.dto.RoomOccupancyDTO> rooms = roomRepository.findAll().stream()
+                .map(room -> {
+                    int capacity = room.getTotalRows() * room.getTotalCols();
+                    long functions = functionRepository.countByRoomId(room.getId());
+                    long ticketsSold = ticketRepository.countByFunctionRoomId(room.getId());
+
+                    return new org.example.dto.RoomOccupancyDTO(
+                            room.getId(),
+                            room.getName(),
+                            capacity,
+                            functions,
+                            ticketsSold,
+                            percentage(ticketsSold, capacity * functions)
+                    );
+                })
+                .toList();
+
+        long ticketsSold = ticketRepository.count();
+        long totalSeats = rooms.stream()
+                .mapToLong(room -> room.capacity() * room.functions())
+                .sum();
+
+        return new org.example.dto.SalesSummaryDTO(
+                ticketsSold,
+                ticketRepository.sumRevenue(),
+                percentage(ticketsSold, totalSeats),
+                rooms
+        );
+    }
+
+    // Porcentaje con un decimal; 0 si no hay asientos (evita dividir por cero).
+    private double percentage(long part, long total) {
+        if (total == 0) {
+            return 0;
+        }
+        return Math.round(part * 1000.0 / total) / 10.0;
     }
 }

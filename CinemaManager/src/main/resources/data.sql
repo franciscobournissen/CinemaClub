@@ -8,8 +8,12 @@
 --  (la segunda hace que este script corra DESPUES de que Hibernate
 --   cree/actualice las tablas con ddl-auto=update)
 --
---  Es idempotente: usa INSERT ... ON CONFLICT (id) DO NOTHING, asi que
---  se puede reiniciar la app sin duplicar filas ni romper constraints.
+--  Es idempotente: usa INSERT ... ON CONFLICT DO NOTHING (sin objetivo),
+--  asi que ante CUALQUIER restriccion unica (id, email, asiento por
+--  funcion, etc.) la fila se omite en vez de romper el arranque.
+--  Se puede reiniciar la app sin duplicar filas.
+--  Pensado para una base vacia; sobre una base con datos propios solo
+--  agrega lo que no choque.
 --  Al final reajusta las secuencias de identidad para que los proximos
 --  INSERT generados por la app no choquen con los ids fijos del seed.
 --
@@ -22,7 +26,7 @@ INSERT INTO cinema_rooms (id, name, total_rows, total_cols) VALUES
   (1, 'Sala 1',    8, 10),
   (2, 'Sala 2',    6,  8),
   (3, 'Sala IMAX', 10, 14)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 -- ---------- Peliculas ----------
 INSERT INTO movies (id, title, description, length_min, genre, classification) VALUES
@@ -32,7 +36,7 @@ INSERT INTO movies (id, title, description, length_min, genre, classification) V
   (4, 'Dune: Parte Dos', 'Paul Atreides se une a los Fremen para vengar a su familia y evitar un futuro terrible.',                           166, 'Ciencia ficcion', '+13'),
   (5, 'La La Land',      'Una actriz y un musico de jazz se enamoran mientras persiguen sus suenos en Los Angeles.',                          128, 'Musical',         'ATP'),
   (6, 'El Padrino',      'El patriarca de una dinastia del crimen organizado transfiere el control de su imperio a su hijo menor.',           175, 'Drama',           '+16')
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 -- ---------- Usuarios ----------
 -- user 1 pensado como gerente/demo; 2 y 3 como clientes.
@@ -41,7 +45,7 @@ INSERT INTO users (id, name, email, password) VALUES
   (1, 'Gerente Demo', 'gerente@cineastral.test', 'admin1234'),
   (2, 'Ana Gomez',    'ana@example.com',         'demo1234'),
   (3, 'Luca Perez',   'luca@example.com',        'demo1234')
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 -- ---------- Funciones ----------
 -- Horarios relativos a "ahora" para que la cartelera siempre muestre funciones futuras.
@@ -53,7 +57,7 @@ INSERT INTO cinema_functions (id, movie_id, room_id, start_time, price) VALUES
   (5, 2, 1, date_trunc('day', now()) + interval '3 days' + interval '23 hours', 3500),
   (6, 5, 2, date_trunc('day', now()) + interval '4 days' + interval '19 hours', 3200),
   (7, 6, 1, date_trunc('day', now()) + interval '5 days' + interval '20 hours', 3500)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 -- ---------- Tickets (asientos ya vendidos) ----------
 -- Dejan la funcion 1 con la fila 5 parcialmente ocupada, util para probar
@@ -63,7 +67,7 @@ INSERT INTO tickets (id, user_id, function_id, "row_number", "col_number", purch
   (2, 2, 1, 5, 6, now() - interval '2 days'),
   (3, 3, 1, 5, 7, now() - interval '1 day'),
   (4, 2, 3, 2, 3, now() - interval '6 hours')
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 -- ---------- Reajuste de secuencias de identidad ----------
 -- Necesario porque insertamos ids explicitos: sin esto, el proximo INSERT
