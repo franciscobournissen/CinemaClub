@@ -14,6 +14,23 @@ export interface TicketResponse {
   purchaseDate: string;
 }
 
+// Respuesta de GET /api/tickets/summary. Los porcentajes de ocupación van de 0 a 100.
+export interface RoomOccupancy {
+  roomId: number;
+  roomName: string;
+  capacity: number;
+  functions: number;
+  ticketsSold: number;
+  occupancy: number;
+}
+
+export interface SalesSummary {
+  ticketsSold: number;
+  totalRevenue: number;
+  averageOccupancy: number;
+  rooms: RoomOccupancy[];
+}
+
 // Respuesta cruda de POST /api/tickets/buy (la entidad Ticket completa).
 // Solo tipamos lo que efectivamente usamos.
 export interface PurchasedTicket {

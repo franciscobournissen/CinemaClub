@@ -53,6 +53,27 @@
       <div class="card">
         <h2 class="card-title">Resumen</h2>
 
+        <div class="kpis">
+          <div class="kpi">
+            <span class="kpi-value">
+              @if (summary(); as s) { ${{ s.totalRevenue | number:'1.0-0' }} } @else { — }
+            </span>
+            <span class="kpi-label">Ventas totales</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-value">
+              @if (summary(); as s) { {{ s.ticketsSold | number:'1.0-0' }} } @else { — }
+            </span>
+            <span class="kpi-label">Entradas vendidas</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-value">
+              @if (summary(); as s) { {{ s.averageOccupancy | number:'1.0-1' }}% } @else { — }
+            </span>
+            <span class="kpi-label">Ocupación media</span>
+          </div>
+        </div>
+
         <dl class="summary">
           <div class="summary-row">
             <dt>Películas en cartelera</dt>
@@ -63,7 +84,7 @@
             <dd>{{ upcomingFunctions().length }}</dd>
           </div>
           <div class="summary-row">
-            <dt>Salas con sesiones</dt>
+            <dt>Salas</dt>
             <dd>{{ rooms().length }}</dd>
           </div>
           <div class="summary-row">
@@ -81,11 +102,6 @@
             </dd>
           </div>
         </dl>
-
-        <p class="pending-note">
-          Ventas totales, entradas vendidas y asistencia media todavía no se pueden calcular:
-          el backend no expone las ventas (falta un endpoint tipo <code>GET /api/tickets</code>).
-        </p>
       </div>
 
     </div>
@@ -110,22 +126,27 @@
       </div>
 
       <div class="card">
-        <h2 class="card-title">Salas</h2>
+        <h2 class="card-title">Ocupación de salas</h2>
 
         <ul class="room-list">
-          @for (r of rooms(); track r.room.id) {
+          @for (r of rooms(); track r.roomId) {
             <li class="room-row">
-              <span class="room-name">{{ r.room.name | roomLabel }}</span>
-              <span class="room-detail">{{ r.capacity }} asientos · {{ r.sessions }} {{ r.sessions === 1 ? 'sesión' : 'sesiones' }}</span>
+              <div class="room-head">
+                <span class="room-name">{{ r.roomName | roomLabel }}</span>
+                <span class="room-pct">{{ r.occupancy | number:'1.0-1' }}%</span>
+              </div>
+              <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="r.occupancy">
+                <div class="bar-fill" [style.width.%]="r.occupancy"></div>
+              </div>
+              <span class="room-detail">
+                {{ r.ticketsSold }} de {{ r.capacity * r.functions }} asientos ·
+                {{ r.functions }} {{ r.functions === 1 ? 'función' : 'funciones' }}
+              </span>
             </li>
           } @empty {
-            <li class="empty-state">No hay salas con sesiones programadas.</li>
+            <li class="empty-state">No hay salas cargadas.</li>
           }
         </ul>
-
-        <p class="pending-note">
-          La ocupación por sala se va a mostrar acá cuando el backend exponga las ventas.
-        </p>
       </div>
 
     </div>

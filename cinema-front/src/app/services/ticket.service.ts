@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { TicketRequest, TicketResponse, PurchasedTicket } from '../models/ticket.model';
+import { TicketRequest, TicketResponse, PurchasedTicket, SalesSummary } from '../models/ticket.model';
 
 @Injectable({
   providedIn: 'root'
@@ -17,5 +17,9 @@ export class TicketService {
 
   getTicketsByUser(userId: number): Observable<TicketResponse[]> {
     return this.http.get<TicketResponse[]>(`${this.apiUrl}/user/${userId}`);
+  }
+
+  getSalesSummary(): Observable<SalesSummary> {
+    return this.http.get<SalesSummary>(`${this.apiUrl}/summary`);
   }
 }

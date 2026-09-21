@@ -32,15 +32,9 @@
   text-transform: uppercase;
 }
 
-.icon {
+.dashboard-date .icon {
   width: 20px;
   height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
 }
 
 .dashboard-grid {
@@ -152,6 +146,36 @@
 
 /* Resumen */
 
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-tint);
+}
+
+.kpi-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.kpi-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-text-muted);
+}
+
 .summary {
   margin: 0;
 }
@@ -177,19 +201,6 @@
   font-weight: 700;
   color: var(--color-text);
   text-align: right;
-}
-
-.pending-note {
-  margin: var(--space-md) 0 0;
-  padding: var(--space-sm) var(--space-md);
-  border: 1px dashed var(--color-primary-light);
-  border-radius: var(--radius-sm);
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-}
-
-.pending-note code {
-  color: var(--color-primary-dark);
 }
 
 /* Próximas sesiones */
@@ -235,9 +246,33 @@
 .room-row {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-xs);
   padding: var(--space-sm) 0;
   border-bottom: 1px solid var(--color-border);
+}
+
+.room-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.room-pct {
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.bar {
+  height: 10px;
+  border-radius: 999px;
+  background-color: var(--color-surface-tint);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--color-primary);
 }
 
 .room-list li:last-child {

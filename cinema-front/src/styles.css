@@ -69,6 +69,18 @@ a {
   color: var(--color-text-muted);
 }
 
+/* Íconos SVG de línea (heredan el color del texto) */
+.icon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
 .empty-state {
   color: var(--color-text-muted);
   font-style: italic;

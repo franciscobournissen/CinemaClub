@@ -1,28 +1,23 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import { MovieService } from '../../services/movie.service';
 import { FunctionService } from '../../services/function.service';
 import { UserService } from '../../services/user.service';
+import { TicketService } from '../../services/ticket.service';
 
 import { Movie } from '../../models/movie.model';
 import { CinemaFunction } from '../../models/cinema-function.model';
-import { CinemaRoom } from '../../models/cinema-room.model';
 import { User } from '../../models/user.model';
+import { SalesSummary } from '../../models/ticket.model';
 
 import { RoomLabelPipe, roomLabel } from '../../pipes/room-label.pipe';
-
-interface RoomSummary {
-  room: CinemaRoom;
-  capacity: number;
-  sessions: number;
-}
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [DatePipe, RouterLink, RoomLabelPipe],
+  imports: [DatePipe, DecimalPipe, RouterLink, RoomLabelPipe],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.css']
 })
@@ -31,13 +26,15 @@ export class DashboardComponent implements OnInit {
   private movieService = inject(MovieService);
   private functionService = inject(FunctionService);
   private userService = inject(UserService);
+  private ticketService = inject(TicketService);
 
   movies = signal<Movie[]>([]);
   functions = signal<CinemaFunction[]>([]);
   users = signal<User[]>([]);
+  summary = signal<SalesSummary | null>(null);
 
-  // Una fuente por request; el dashboard está "cargando" hasta que responden las tres.
-  private pending = signal(3);
+  // Una fuente por request; el dashboard está "cargando" hasta que responden las cuatro.
+  private pending = signal(4);
   loading = computed(() => this.pending() > 0);
   loadError = signal(false);
 
@@ -55,20 +52,7 @@ export class DashboardComponent implements OnInit {
 
   featuredMovies = computed(() => this.movies().slice(0, 6));
 
-  // Salas con sesiones próximas (no hay endpoint de salas, se infieren de las funciones).
-  rooms = computed<RoomSummary[]>(() => {
-    const byId = new Map<number, RoomSummary>();
-    for (const f of this.upcomingFunctions()) {
-      const entry = byId.get(f.room.id) ?? {
-        room: f.room,
-        capacity: f.room.totalRows * f.room.totalCols,
-        sessions: 0
-      };
-      entry.sessions++;
-      byId.set(f.room.id, entry);
-    }
-    return [...byId.values()];
-  });
+  rooms = computed(() => this.summary()?.rooms ?? []);
 
   private roomsByMovie = computed(() => {
     const byMovie = new Map<number, string[]>();
@@ -97,6 +81,11 @@ export class DashboardComponent implements OnInit {
     this.userService.getUsers().subscribe({
       next: (data) => { this.users.set(data); this.done(); },
       error: (err) => this.fail('usuarios', err)
+    });
+
+    this.ticketService.getSalesSummary().subscribe({
+      next: (data) => { this.summary.set(data); this.done(); },
+      error: (err) => this.fail('ventas', err)
     });
   }
 
