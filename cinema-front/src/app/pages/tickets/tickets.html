@@ -27,6 +27,10 @@
       @if (selectedFunction(); as func) {
         <h2 class="seat-panel-title">{{ func.room.name | roomLabel }} — elegí tu asiento</h2>
 
+        @if (occupiedSeatsError()) {
+          <p class="seat-notice">No pudimos cargar los asientos ocupados.</p>
+        }
+
         <div class="seat-grid" [style.--cols]="seatCols().length">
           @for (row of seatRows(); track row) {
             @for (col of seatCols(); track col) {

@@ -5,6 +5,12 @@ export interface TicketRequest {
   colNumber: number;
 }
 
+// Asiento ocupado de una función (GET /api/functions/{id}/occupied-seats), 1-based.
+export interface OccupiedSeat {
+  rowNumber: number;
+  colNumber: number;
+}
+
 export interface TicketResponse {
   ticketId: number;
   movieTitle: string;

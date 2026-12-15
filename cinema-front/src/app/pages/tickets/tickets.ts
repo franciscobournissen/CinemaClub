@@ -41,6 +41,7 @@ export class TicketsComponent implements OnInit {
   myTickets = signal<TicketResponse[]>([]);
   loadingTickets = signal(false);
   buying = signal(false);
+  occupiedSeatsError = signal(false);
   message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
 
   selectedFunction = computed(() =>
@@ -84,6 +85,25 @@ export class TicketsComponent implements OnInit {
     this.selectedSeat.set(null);
     this.occupiedSeats.set(new Set());
     this.message.set(null);
+    this.occupiedSeatsError.set(false);
+    if (id !== null) {
+      this.loadOccupiedSeats(id);
+    }
+  }
+
+  private loadOccupiedSeats(functionId: number) {
+    this.functionService.getOccupiedSeats(functionId).subscribe({
+      next: (seats) => {
+        if (this.selectedFunctionId() !== functionId) return; // respuesta vieja
+        this.occupiedSeatsError.set(false);
+        this.occupiedSeats.set(new Set(seats.map(s => this.seatKey(s.rowNumber, s.colNumber))));
+      },
+      error: (err) => {
+        if (this.selectedFunctionId() !== functionId) return;
+        console.error('Error trayendo asientos ocupados:', err);
+        this.occupiedSeatsError.set(true);
+      }
+    });
   }
 
   loadMyTickets(userId: number) {
@@ -148,6 +168,7 @@ export class TicketsComponent implements OnInit {
         });
         this.markOccupied(seat.row, seat.col);
         this.selectedSeat.set(null);
+        this.loadOccupiedSeats(functionId);
         this.loadMyTickets(userId);
       },
       error: (err: HttpErrorResponse) => {
@@ -155,7 +176,8 @@ export class TicketsComponent implements OnInit {
         const apiError = err.error as ApiError | undefined;
 
         if (err.status === 409) {
-          this.markOccupied(seat.row, seat.col);
+          this.selectedSeat.set(null);
+          this.loadOccupiedSeats(functionId);
         }
 
         const text = err.status === 403
