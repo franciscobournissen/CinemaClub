@@ -9,10 +9,23 @@ import org.example.repository.TicketRepository;
 import org.example.dto.SeatDTO;
 import org.springframework.stereotype.Service;
 
+import org.example.dto.FunctionCheckRequest;
+import org.example.dto.FunctionCheckResponse;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class CinemaFunctionService {
+
+    /** Minutes the room needs after each function before the next one can start. */
+    public static final int CLEANING_BUFFER_MIN = 15;
+
+    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DAY_HOUR = DateTimeFormatter.ofPattern("dd/MM HH:mm");
 
     private final CinemaFunctionRepository functionRepository;
     private final MovieRepository movieRepository;
@@ -39,17 +52,93 @@ public class CinemaFunctionService {
         return ticketRepository.findOccupiedSeats(functionId);
     }
 
-    public CinemaFunction createFunction(Long movieId, Long roomId, CinemaFunction functionDetails) {
-
-        Movie movie = movieRepository.findById(movieId)
+    private Movie findMovie(Long movieId) {
+        return movieRepository.findById(movieId)
                 .orElseThrow(() -> new IllegalArgumentException("Película no encontrada con ID: " + movieId));
+    }
 
-        CinemaRoom room = roomRepository.findById(roomId)
+    private CinemaRoom findRoom(Long roomId) {
+        return roomRepository.findById(roomId)
                 .orElseThrow(() -> new IllegalArgumentException("Sala no encontrada con ID: " + roomId));
+    }
+
+    /** Result of the shared validation: non-overlap problems first, overlaps (conflicts) apart. */
+    private record Validation(List<String> invalid, List<String> conflicts) {
+        List<String> all() {
+            List<String> all = new ArrayList<>(invalid);
+            all.addAll(conflicts);
+            return all;
+        }
+    }
+
+    /** Single source of truth for both the dry-run check and the real create. */
+    private Validation validate(Movie movie, CinemaRoom room, LocalDateTime start, int price) {
+        List<String> invalid = new ArrayList<>();
+        List<String> conflicts = new ArrayList<>();
+
+        if (start == null) {
+            invalid.add("La fecha y hora de inicio es obligatoria.");
+        } else if (!start.isAfter(LocalDateTime.now())) {
+            invalid.add("La función debe empezar en el futuro.");
+        }
+        if (price <= 0) {
+            invalid.add("El precio debe ser mayor a 0.");
+        }
+        if (start != null) {
+            LocalDateTime newEnd = start.plusMinutes(movie.getLengthMin() + CLEANING_BUFFER_MIN);
+            for (CinemaFunction other : functionRepository.findByRoomId(room.getId())) {
+                LocalDateTime otherStart = other.getStartTime();
+                LocalDateTime otherEnd = otherStart.plusMinutes(other.getMovie().getLengthMin() + CLEANING_BUFFER_MIN);
+                if (start.isBefore(otherEnd) && otherStart.isBefore(newEnd)) {
+                    conflicts.add("La sala «" + room.getName() + "» está ocupada por «" + other.getMovie().getTitle()
+                            + "» de " + otherStart.format(HOUR) + " a " + otherEnd.format(HOUR)
+                            + " (incluye " + CLEANING_BUFFER_MIN + " min de limpieza).");
+                }
+            }
+        }
+        return new Validation(invalid, conflicts);
+    }
+
+    /** Dry run: validates exactly like createFunction but never saves. */
+    public FunctionCheckResponse checkFunction(FunctionCheckRequest request) {
+        Movie movie = findMovie(request.movieId());
+        CinemaRoom room = findRoom(request.roomId());
+        Validation v = validate(movie, room, request.startTime(), request.price());
+        LocalDateTime end = request.startTime() == null ? null
+                : request.startTime().plusMinutes(movie.getLengthMin());
+        return new FunctionCheckResponse(end, v.all());
+    }
+
+    public CinemaFunction createFunction(Long movieId, Long roomId, CinemaFunction functionDetails) {
+        Movie movie = findMovie(movieId);
+        CinemaRoom room = findRoom(roomId);
+
+        Validation v = validate(movie, room, functionDetails.getStartTime(), functionDetails.getPrice());
+        if (!v.invalid().isEmpty()) {
+            throw new IllegalArgumentException(v.invalid().get(0));
+        }
+        if (!v.conflicts().isEmpty()) {
+            throw new IllegalStateException(v.conflicts().get(0));
+        }
 
         functionDetails.setMovie(movie);
         functionDetails.setRoom(room);
 
         return functionRepository.save(functionDetails);
+    }
+
+    public Optional<CinemaFunction> deleteFunction(Long id) {
+        Optional<CinemaFunction> function = functionRepository.findById(id);
+        if (function.isPresent()) {
+            CinemaFunction f = function.get();
+            long tickets = ticketRepository.countByFunctionId(id);
+            if (tickets > 0) {
+                throw new IllegalStateException("No se puede eliminar la función de «" + f.getMovie().getTitle()
+                        + "» del " + f.getStartTime().format(DAY_HOUR) + " en " + f.getRoom().getName()
+                        + ": tiene " + tickets + (tickets == 1 ? " entrada vendida." : " entradas vendidas."));
+            }
+            functionRepository.deleteById(id);
+        }
+        return function;
     }
 }

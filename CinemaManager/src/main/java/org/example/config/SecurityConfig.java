@@ -40,7 +40,8 @@ public class SecurityConfig {
                         // Admin only
                         .requestMatchers("/api/users/**", "/api/tickets/summary").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/movies", "/api/functions/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/movies/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/movies/*", "/api/functions/*").hasRole("ADMIN")
+                        .requestMatchers("/api/rooms/**").hasRole("ADMIN")
                         // Everything else (buy, my tickets) needs a valid login
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

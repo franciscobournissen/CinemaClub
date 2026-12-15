@@ -5,7 +5,11 @@ import org.example.service.CinemaFunctionService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import org.example.dto.FunctionCheckRequest;
+import org.example.dto.FunctionCheckResponse;
+
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/functions")
@@ -37,5 +41,16 @@ public class CinemaFunctionController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
+    }
+
+    @PostMapping("/check")
+    public FunctionCheckResponse checkFunction(@RequestBody FunctionCheckRequest request) {
+        return service.checkFunction(request);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<CinemaFunction> deleteFunction(@PathVariable Long id) {
+        Optional<CinemaFunction> deleted = service.deleteFunction(id);
+        return deleted.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

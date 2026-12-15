@@ -20,6 +20,8 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     long countByFunctionRoomId(Long roomId);
 
+    long countByFunctionId(Long functionId);
+
     @Query("SELECT COALESCE(SUM(t.function.price), 0) FROM Ticket t")
     long sumRevenue();
 }

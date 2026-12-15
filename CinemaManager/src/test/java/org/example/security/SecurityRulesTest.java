@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = {AuthController.class, UserController.class, MovieController.class,
-        CinemaFunctionController.class, TicketController.class})
+        CinemaFunctionController.class, TicketController.class, RoomController.class})
 @Import({SecurityConfig.class, JwtService.class, JwtAuthFilter.class, GlobalExceptionHandler.class})
 @TestPropertySource(properties = {
         "app.jwt.secret=test-secret-test-secret-test-secret-123456",
@@ -48,6 +48,7 @@ class SecurityRulesTest {
     @MockBean MovieService movieService;
     @MockBean CinemaFunctionService functionService;
     @MockBean TicketService ticketService;
+    @MockBean org.example.repository.CinemaRoomRepository roomRepository;
 
     private String bearer(long id, Role role) {
         User u = new User("U" + id, "u" + id + "@example.com", "hash");
@@ -196,5 +197,65 @@ class SecurityRulesTest {
         mvc.perform(delete("/api/movies/2").header("Authorization", admin)).andExpect(status().isOk());
         when(movieService.deleteMovie(3L)).thenReturn(Optional.empty());
         mvc.perform(delete("/api/movies/3").header("Authorization", admin)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteFunction_adminOnlyWith404And409() throws Exception {
+        String admin = bearer(1, Role.ADMIN);
+        mvc.perform(delete("/api/functions/1")).andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/functions/1").header("Authorization", bearer(2, Role.CLIENT)))
+                .andExpect(status().isForbidden());
+        when(functionService.deleteFunction(9L)).thenReturn(Optional.empty());
+        mvc.perform(delete("/api/functions/9").header("Authorization", admin)).andExpect(status().isNotFound());
+        when(functionService.deleteFunction(2L)).thenThrow(new IllegalStateException("tiene 3 entradas vendidas"));
+        mvc.perform(delete("/api/functions/2").header("Authorization", admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("tiene 3 entradas vendidas"));
+        when(functionService.deleteFunction(3L)).thenReturn(Optional.of(new org.example.model.CinemaFunction()));
+        mvc.perform(delete("/api/functions/3").header("Authorization", admin)).andExpect(status().isOk());
+    }
+
+    @Test
+    void checkFunction_adminOnly() throws Exception {
+        String body = "{\"movieId\":1,\"roomId\":1,\"startTime\":\"2030-01-01T20:00:00\",\"price\":100}";
+        when(functionService.checkFunction(any())).thenReturn(new org.example.dto.FunctionCheckResponse(
+                java.time.LocalDateTime.parse("2030-01-01T22:00:00"), List.of("x")));
+        mvc.perform(post("/api/functions/check").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/functions/check").header("Authorization", bearer(2, Role.CLIENT))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/functions/check").header("Authorization", bearer(1, Role.ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.errors[0]").value("x"))
+                .andExpect(jsonPath("$.endTime").exists());
+        when(functionService.checkFunction(any())).thenThrow(new IllegalArgumentException("Sala no encontrada con ID: 1"));
+        mvc.perform(post("/api/functions/check").header("Authorization", bearer(1, Role.ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void createFunction_overlapIs409ForAdmin() throws Exception {
+        String fn = "{\"startTime\":\"2030-01-01T20:00:00\",\"price\":100}";
+        when(functionService.createFunction(anyLong(), anyLong(), any())).thenThrow(new IllegalStateException("ocupada"));
+        mvc.perform(post("/api/functions/movie/1/room/1").header("Authorization", bearer(1, Role.ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content(fn))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("ocupada"));
+    }
+
+    @Test
+    void rooms_adminOnly() throws Exception {
+        when(roomRepository.findAll()).thenReturn(List.of(new org.example.model.CinemaRoom("Sala 1", 8, 10)));
+        mvc.perform(get("/api/rooms")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/rooms").header("Authorization", bearer(2, Role.CLIENT)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/rooms").header("Authorization", bearer(1, Role.ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Sala 1"))
+                .andExpect(jsonPath("$[0].totalRows").value(8))
+                .andExpect(jsonPath("$[0].totalCols").value(10));
     }
 }
