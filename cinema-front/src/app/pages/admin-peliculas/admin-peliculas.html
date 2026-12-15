@@ -1,0 +1,94 @@
+<section>
+  <h1 class="page-title">🎞️ Películas</h1>
+  <p class="page-subtitle">Administrá la cartelera de Cine Astral.</p>
+
+  @if (message(); as msg) {
+    <p class="alert" [class.alert-success]="msg.type === 'success'" [class.alert-error]="msg.type === 'error'" role="status">
+      {{ msg.text }}
+    </p>
+  }
+
+  <div class="card">
+    <h2 class="card-title">Nueva película</h2>
+    <form class="movie-form" (submit)="$event.preventDefault(); create()">
+      <div class="field">
+        <label for="movie-title">Título</label>
+        <input id="movie-title" type="text" maxlength="100" required [value]="title()" (input)="title.set($any($event.target).value)" />
+      </div>
+      <div class="field">
+        <label for="movie-genre">Género</label>
+        <input id="movie-genre" type="text" list="genre-options" required [value]="genre()" (input)="genre.set($any($event.target).value)" />
+        <datalist id="genre-options">
+          @for (g of genres; track g) {
+            <option [value]="g"></option>
+          }
+        </datalist>
+      </div>
+      <div class="field">
+        <label for="movie-length">Duración (min)</label>
+        <input id="movie-length" type="number" min="10" required [value]="lengthMin() ?? ''" (input)="onLengthInput($any($event.target).value)" />
+      </div>
+      <div class="field">
+        <label for="movie-class">Clasificación</label>
+        <select id="movie-class" (change)="classification.set($any($event.target).value)">
+          @for (c of classifications; track c) {
+            <option [value]="c" [selected]="classification() === c">{{ c }}</option>
+          }
+        </select>
+        <small class="hint">Terror se marca como +18 automáticamente.</small>
+      </div>
+      <div class="field field-wide">
+        <label for="movie-desc">Descripción (opcional)</label>
+        <textarea id="movie-desc" rows="3" [value]="description()" (input)="description.set($any($event.target).value)"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" [disabled]="!valid() || saving()">
+          {{ saving() ? 'Guardando…' : 'Crear película' }}
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    @if (loading()) {
+      <p class="empty-state">Cargando películas…</p>
+    } @else if (loadError()) {
+      <p class="alert alert-error">No pudimos cargar las películas.</p>
+    } @else {
+      <table class="movies-table">
+        <thead>
+          <tr>
+            <th>Título</th>
+            <th>Género</th>
+            <th>Duración</th>
+            <th>Clasificación</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of movies(); track m.id) {
+            <tr class="movie-row">
+              <td>{{ m.title }}</td>
+              <td>{{ m.genre }}</td>
+              <td>{{ m.lengthMin }} min</td>
+              <td>{{ m.classification }}</td>
+              <td class="actions">
+                @if (confirmingId() === m.id) {
+                  <span class="confirm">¿Eliminar?</span>
+                  <button type="button" class="btn btn-primary btn-confirm-yes" [disabled]="deletingId() !== null" (click)="confirmDelete(m.id)">Sí</button>
+                  <button type="button" class="btn btn-secondary btn-confirm-no" [disabled]="deletingId() !== null" (click)="cancelDelete()">No</button>
+                } @else {
+                  <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null" (click)="askDelete(m.id)">Eliminar</button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty-state">Todavía no hay películas.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+</section>

@@ -18,7 +18,8 @@ export const routes: Routes = [
     loadComponent: () => import('./layouts/admin-layout/admin-layout').then(m => m.AdminLayoutComponent),
     children: [
       { path: '', loadComponent: () => import('./pages/dashboard/dashboard').then(m => m.DashboardComponent) },
-      { path: 'usuarios', loadComponent: () => import('./pages/usuarios/usuarios').then(m => m.UsuariosComponent) }
+      { path: 'usuarios', loadComponent: () => import('./pages/usuarios/usuarios').then(m => m.UsuariosComponent) },
+      { path: 'peliculas', loadComponent: () => import('./pages/admin-peliculas/admin-peliculas').then(m => m.AdminPeliculasComponent) }
     ]
   },
   {

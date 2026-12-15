@@ -1,0 +1,44 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+
+import { MovieService } from './movie.service';
+import { environment } from '../../environments/environment';
+
+describe('MovieService', () => {
+  function setup() {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    return { service: TestBed.inject(MovieService), http: TestBed.inject(HttpTestingController) };
+  }
+
+  it('getMovies still GETs /movies', () => {
+    const { service, http } = setup();
+    service.getMovies().subscribe();
+    const req = http.expectOne(`${environment.apiUrl}/movies`);
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+    http.verify();
+  });
+
+  it('createMovie POSTs the payload to /movies', () => {
+    const { service, http } = setup();
+    let result: unknown;
+    const payload = { title: 'Dune', genre: 'Ciencia ficción', lengthMin: 155 };
+    service.createMovie(payload).subscribe(r => (result = r));
+    const req = http.expectOne(`${environment.apiUrl}/movies`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(payload);
+    req.flush({ id: 1, ...payload, classification: 'ATP' });
+    expect(result).toEqual({ id: 1, ...payload, classification: 'ATP' });
+    http.verify();
+  });
+
+  it('deleteMovie DELETEs /movies/{id}', () => {
+    const { service, http } = setup();
+    service.deleteMovie(5).subscribe();
+    const req = http.expectOne(`${environment.apiUrl}/movies/5`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush({ id: 5 });
+    http.verify();
+  });
+});

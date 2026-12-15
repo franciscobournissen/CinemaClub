@@ -1,0 +1,128 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+
+import { MovieService } from '../../services/movie.service';
+import { CLASSIFICATIONS, Movie } from '../../models/movie.model';
+import { extractErrorMessage } from '../../models/api-error.model';
+
+@Component({
+  selector: 'app-admin-peliculas',
+  standalone: true,
+  imports: [],
+  templateUrl: './admin-peliculas.html',
+  styleUrls: ['./admin-peliculas.css']
+})
+export class AdminPeliculasComponent implements OnInit {
+
+  private movieService = inject(MovieService);
+
+  readonly classifications = CLASSIFICATIONS;
+  readonly genres = ['Acción', 'Aventura', 'Animación', 'Comedia', 'Drama', 'Ciencia ficción', 'Terror', 'Suspenso', 'Romance', 'Documental'];
+
+  movies = signal<Movie[]>([]);
+  loading = signal(true);
+  loadError = signal(false);
+
+  title = signal('');
+  genre = signal('');
+  lengthMin = signal<number | null>(null);
+  classification = signal('ATP');
+  description = signal('');
+
+  saving = signal(false);
+  message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  confirmingId = signal<number | null>(null);
+  deletingId = signal<number | null>(null);
+
+  valid = computed(() => {
+    const t = this.title().trim();
+    const len = this.lengthMin();
+    return t.length > 0 && t.length <= 100
+      && this.genre().trim().length > 0
+      && len !== null && Number.isFinite(len) && len >= 10;
+  });
+
+  ngOnInit() {
+    this.load();
+  }
+
+  load() {
+    this.loading.set(true);
+    this.loadError.set(false);
+    this.movieService.getMovies().subscribe({
+      next: (data) => {
+        this.movies.set(data);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        console.error('Error trayendo películas:', err);
+        this.loadError.set(true);
+        this.loading.set(false);
+      }
+    });
+  }
+
+  onLengthInput(value: string) {
+    this.lengthMin.set(value === '' ? null : Number(value));
+  }
+
+  create() {
+    if (!this.valid() || this.saving()) return;
+    const desc = this.description().trim();
+    this.saving.set(true);
+    this.message.set(null);
+    this.movieService.createMovie({
+      title: this.title().trim(),
+      genre: this.genre().trim(),
+      lengthMin: this.lengthMin() as number,
+      classification: this.classification(),
+      ...(desc ? { description: desc } : {})
+    }).subscribe({
+      next: (saved) => {
+        this.movies.update(list => [...list, saved]);
+        this.title.set('');
+        this.genre.set('');
+        this.lengthMin.set(null);
+        this.classification.set('ATP');
+        this.description.set('');
+        this.saving.set(false);
+        this.message.set({ type: 'success', text: `Película «${saved.title}» creada.` });
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.message.set({ type: 'error', text: extractErrorMessage(err, 'No pudimos crear la película. Intentá de nuevo.') });
+      }
+    });
+  }
+
+  askDelete(id: number) {
+    this.confirmingId.set(id);
+  }
+
+  cancelDelete() {
+    this.confirmingId.set(null);
+  }
+
+  confirmDelete(id: number) {
+    if (this.deletingId() !== null) return;
+    this.deletingId.set(id);
+    this.message.set(null);
+    this.movieService.deleteMovie(id).subscribe({
+      next: () => {
+        this.movies.update(list => list.filter(m => m.id !== id));
+        this.deletingId.set(null);
+        this.confirmingId.set(null);
+        this.message.set({ type: 'success', text: 'Película eliminada.' });
+      },
+      error: (err) => {
+        this.deletingId.set(null);
+        this.confirmingId.set(null);
+        const text = err?.status === 404
+          ? 'La película ya no existe.'
+          : extractErrorMessage(err, 'No pudimos eliminar la película. Intentá de nuevo.');
+        this.message.set({ type: 'error', text });
+        if (err?.status === 404) this.movies.update(list => list.filter(m => m.id !== id));
+      }
+    });
+  }
+}
