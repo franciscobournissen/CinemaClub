@@ -1,13 +1,37 @@
 import { Routes } from '@angular/router';
-import { DashboardComponent } from './pages/dashboard/dashboard';
-import { CarteleraComponent } from './pages/cartelera/cartelera';
-import { TicketsComponent } from './pages/tickets/tickets';
-import { UsuariosComponent } from './pages/usuarios/usuarios';
+import { adminGuard, authGuard, guestGuard } from './guards/auth.guards';
 
 export const routes: Routes = [
-  { path: '', component: DashboardComponent },
-  { path: 'peliculas', component: CarteleraComponent },
-  { path: 'tickets', component: TicketsComponent },
-  { path: 'usuarios', component: UsuariosComponent },
+  {
+    path: 'login',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./pages/login/login').then(m => m.LoginComponent)
+  },
+  {
+    path: 'registro',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./pages/registro/registro').then(m => m.RegistroComponent)
+  },
+  {
+    path: 'admin',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./layouts/admin-layout/admin-layout').then(m => m.AdminLayoutComponent),
+    children: [
+      { path: '', loadComponent: () => import('./pages/dashboard/dashboard').then(m => m.DashboardComponent) },
+      { path: 'usuarios', loadComponent: () => import('./pages/usuarios/usuarios').then(m => m.UsuariosComponent) }
+    ]
+  },
+  {
+    path: '',
+    loadComponent: () => import('./layouts/client-layout/client-layout').then(m => m.ClientLayoutComponent),
+    children: [
+      { path: '', pathMatch: 'full', loadComponent: () => import('./pages/cartelera/cartelera').then(m => m.CarteleraComponent) },
+      {
+        path: 'tickets',
+        canActivate: [authGuard],
+        loadComponent: () => import('./pages/tickets/tickets').then(m => m.TicketsComponent)
+      }
+    ]
+  },
   { path: '**', redirectTo: '' }
 ];

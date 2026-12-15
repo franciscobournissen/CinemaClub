@@ -1,19 +1,9 @@
 <section>
   <h1 class="page-title">🎟️ Comprar entradas</h1>
-  <p class="page-subtitle">Elegí quién compra, la función y el asiento.</p>
+  <p class="page-subtitle">Comprando como <strong>{{ currentUser()?.name }}</strong>. Elegí la función y el asiento.</p>
 
   <div class="tickets-layout">
     <div class="card selectors">
-      <div class="field">
-        <label for="user-select">¿Quién compra?</label>
-        <select id="user-select" (change)="onUserChange($event)">
-          <option value="" [selected]="selectedUserId() === null">Elegí un usuario</option>
-          @for (u of users(); track u.id) {
-            <option [value]="u.id" [selected]="selectedUserId() === u.id">{{ u.name }} ({{ u.email }})</option>
-          }
-        </select>
-      </div>
-
       <div class="field">
         <label for="function-select">Función</label>
         <select id="function-select" (change)="onFunctionChange($event)">
@@ -62,7 +52,7 @@
 
         <button
           class="btn btn-primary buy-btn"
-          [disabled]="!selectedSeat() || !selectedUserId() || buying()"
+          [disabled]="!selectedSeat() || buying()"
           (click)="confirmPurchase()"
         >
           @if (buying()) { Comprando… } @else { Comprar entrada }
@@ -73,7 +63,7 @@
     </div>
   </div>
 
-  @if (selectedUserId() !== null) {
+  @if (currentUser()) {
     <div class="card my-tickets">
       <h2 class="page-subtitle-title">Mis tickets</h2>
 

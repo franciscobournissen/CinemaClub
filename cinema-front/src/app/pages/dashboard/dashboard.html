@@ -14,7 +14,7 @@
 
   @if (loadError()) {
     <p class="alert alert-error">
-      No se pudieron cargar algunos datos. Revisá que el backend esté corriendo en <code>localhost:8080</code>.
+      No se pudieron cargar algunos datos. Revisá que el backend esté corriendo.
     </p>
   }
 
@@ -24,7 +24,7 @@
       <div class="card">
         <div class="card-head">
           <h2 class="card-title">Películas en cartelera</h2>
-          <a class="card-link" routerLink="/peliculas">Ver todas</a>
+          <a class="card-link" routerLink="/">Ver todas</a>
         </div>
 
         @if (loading()) {

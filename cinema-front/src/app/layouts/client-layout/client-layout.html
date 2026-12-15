@@ -1,0 +1,33 @@
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" routerLink="/">
+      <span class="brand-emoji">🎬</span>
+      <span class="brand-text">Cine Astral</span>
+    </a>
+
+    <nav class="topnav" aria-label="Navegación principal">
+      <a class="topnav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Cartelera</a>
+      <a class="topnav-link" routerLink="/tickets" routerLinkActive="active">Comprar entradas</a>
+      @if (auth.isAdmin()) {
+        <a class="topnav-link" routerLink="/admin">Panel de administración</a>
+      }
+    </nav>
+
+    <div class="topbar-right">
+      @if (auth.user(); as user) {
+        <div class="user-chip">
+          <span class="user-avatar" aria-hidden="true">{{ user.name.charAt(0).toUpperCase() }}</span>
+          <span class="user-name">{{ user.name }}</span>
+        </div>
+        <button type="button" class="btn btn-secondary" (click)="auth.logout()">Salir</button>
+      } @else {
+        <a class="btn btn-secondary" routerLink="/login">Ingresar</a>
+        <a class="btn btn-primary" routerLink="/registro">Registrarse</a>
+      }
+    </div>
+  </header>
+
+  <main class="shell-main">
+    <router-outlet></router-outlet>
+  </main>
+</div>

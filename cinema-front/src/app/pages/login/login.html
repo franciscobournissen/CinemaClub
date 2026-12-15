@@ -1,0 +1,29 @@
+<div class="auth-page">
+  <form class="card auth-card" (ngSubmit)="submit()" #f="ngForm">
+    <h1 class="auth-brand">🎬 Cine Astral</h1>
+    <p class="page-subtitle">Ingresá a tu cuenta</p>
+
+    @if (expired()) {
+      <p class="alert alert-error">Tu sesión venció. Ingresá de nuevo.</p>
+    }
+    @if (error(); as msg) {
+      <p class="alert alert-error">{{ msg }}</p>
+    }
+
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username" required [(ngModel)]="email" />
+    </div>
+
+    <div class="field">
+      <label for="password">Contraseña</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required [(ngModel)]="password" />
+    </div>
+
+    <button type="submit" class="btn btn-primary" [disabled]="loading() || f.invalid">
+      @if (loading()) { Ingresando… } @else { Ingresar }
+    </button>
+
+    <p class="auth-alt">¿No tenés cuenta? <a routerLink="/registro">Registrate</a></p>
+  </form>
+</div>

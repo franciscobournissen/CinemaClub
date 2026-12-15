@@ -1,0 +1,50 @@
+<div class="shell">
+  <header class="topbar">
+    <p class="brand">
+      <span class="brand-emoji">🎬</span>
+      <span class="brand-text">
+        Cine Astral
+        <small class="brand-sub">Administración</small>
+      </span>
+    </p>
+
+    <div class="topbar-right">
+      <a class="topbar-link" routerLink="/">Ver cartelera</a>
+      <div class="user-chip">
+        <span class="user-avatar" aria-hidden="true">{{ initial() }}</span>
+        <span class="user-name">{{ auth.user()?.name }}</span>
+      </div>
+      <button type="button" class="btn btn-secondary" (click)="auth.logout()">Salir</button>
+    </div>
+  </header>
+
+  <div class="shell-body">
+    <aside class="sidebar">
+      <nav class="sidebar-nav" aria-label="Navegación principal">
+        <a class="side-link" routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="14" y="14" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+          </svg>
+          Dashboard
+        </a>
+
+        <a class="side-link" routerLink="/admin/usuarios" routerLinkActive="active">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          Usuarios
+        </a>
+      </nav>
+    </aside>
+
+    <main class="shell-main">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>

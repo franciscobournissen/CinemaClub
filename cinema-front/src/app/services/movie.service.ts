@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 import { Movie } from '../models/movie.model';
 
 @Injectable({
@@ -10,7 +11,7 @@ export class MovieService {
   
   private http = inject(HttpClient);
   
-  private apiUrl = 'http://localhost:8080/api/movies';
+  private apiUrl = `${environment.apiUrl}/movies`;
 
   getMovies(): Observable<Movie[]> {
     return this.http.get<Movie[]>(this.apiUrl);

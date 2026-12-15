@@ -4,11 +4,10 @@ import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { FunctionService } from '../../services/function.service';
-import { UserService } from '../../services/user.service';
+import { AuthService } from '../../services/auth.service';
 import { TicketService } from '../../services/ticket.service';
 
 import { CinemaFunction } from '../../models/cinema-function.model';
-import { User } from '../../models/user.model';
 import { TicketResponse } from '../../models/ticket.model';
 import { ApiError } from '../../models/api-error.model';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
@@ -29,14 +28,13 @@ export class TicketsComponent implements OnInit {
 
   private route = inject(ActivatedRoute);
   private functionService = inject(FunctionService);
-  private userService = inject(UserService);
+  private auth = inject(AuthService);
   private ticketService = inject(TicketService);
 
   functions = signal<CinemaFunction[]>([]);
-  users = signal<User[]>([]);
+  currentUser = this.auth.user;
 
   selectedFunctionId = signal<number | null>(null);
-  selectedUserId = signal<number | null>(null);
   selectedSeat = signal<Seat | null>(null);
   occupiedSeats = signal<Set<string>>(new Set());
 
@@ -65,10 +63,10 @@ export class TicketsComponent implements OnInit {
       error: (err) => console.error('Error trayendo funciones:', err)
     });
 
-    this.userService.getUsers().subscribe({
-      next: (data) => this.users.set(data),
-      error: (err) => console.error('Error trayendo usuarios:', err)
-    });
+    const user = this.auth.user();
+    if (user) {
+      this.loadMyTickets(user.userId);
+    }
 
     this.route.queryParamMap.subscribe(params => {
       const fid = params.get('functionId');
@@ -86,17 +84,6 @@ export class TicketsComponent implements OnInit {
     this.selectedSeat.set(null);
     this.occupiedSeats.set(new Set());
     this.message.set(null);
-  }
-
-  onUserChange(event: Event) {
-    const value = (event.target as HTMLSelectElement).value;
-    const id = value ? Number(value) : null;
-    this.selectedUserId.set(id);
-    this.myTickets.set([]);
-    this.message.set(null);
-    if (id !== null) {
-      this.loadMyTickets(id);
-    }
   }
 
   loadMyTickets(userId: number) {
@@ -136,11 +123,11 @@ export class TicketsComponent implements OnInit {
 
   confirmPurchase() {
     const functionId = this.selectedFunctionId();
-    const userId = this.selectedUserId();
+    const userId = this.auth.user()?.userId ?? null;
     const seat = this.selectedSeat();
 
     if (functionId === null || userId === null || seat === null) {
-      this.message.set({ type: 'error', text: 'Elegí función, usuario y asiento antes de comprar.' });
+      this.message.set({ type: 'error', text: 'Elegí función y asiento antes de comprar.' });
       return;
     }
 
@@ -171,10 +158,12 @@ export class TicketsComponent implements OnInit {
           this.markOccupied(seat.row, seat.col);
         }
 
-        this.message.set({
-          type: 'error',
-          text: apiError?.error ?? 'No se pudo comprar la entrada. Probá de nuevo.'
-        });
+        const text = err.status === 403
+          ? 'No tenés permiso para realizar esta compra.'
+          : apiError?.error ?? 'No se pudo comprar la entrada. Probá de nuevo.';
+        if (err.status !== 401) {
+          this.message.set({ type: 'error', text });
+        }
       }
     });
   }

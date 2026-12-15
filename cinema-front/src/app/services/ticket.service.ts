@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 import { TicketRequest, TicketResponse, PurchasedTicket, SalesSummary } from '../models/ticket.model';
 
 @Injectable({
@@ -9,7 +10,7 @@ import { TicketRequest, TicketResponse, PurchasedTicket, SalesSummary } from '..
 export class TicketService {
 
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:8080/api/tickets';
+  private apiUrl = `${environment.apiUrl}/tickets`;
 
   buyTicket(request: TicketRequest): Observable<PurchasedTicket> {
     return this.http.post<PurchasedTicket>(`${this.apiUrl}/buy`, request);
