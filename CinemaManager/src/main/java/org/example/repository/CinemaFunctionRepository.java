@@ -7,4 +7,5 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface CinemaFunctionRepository extends JpaRepository<CinemaFunction, Long> {
     long countByRoomId(Long roomId);
+    long countByMovieId(Long movieId);
 }

@@ -182,4 +182,19 @@ class SecurityRulesTest {
         mvc.perform(get("/api/functions/9/occupied-seats").header("Authorization", bearer(2, Role.CLIENT)))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void deleteMovie_adminGets409WhenItHasFunctionsAnd200Otherwise() throws Exception {
+        String admin = bearer(1, Role.ADMIN);
+        when(movieService.deleteMovie(1L)).thenThrow(new IllegalStateException("No se puede eliminar"));
+        mvc.perform(delete("/api/movies/1")).andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/movies/1").header("Authorization", admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("No se puede eliminar"))
+                .andExpect(jsonPath("$.status").value(409));
+        when(movieService.deleteMovie(2L)).thenReturn(Optional.of(new Movie("X", 100, "d", "ATP")));
+        mvc.perform(delete("/api/movies/2").header("Authorization", admin)).andExpect(status().isOk());
+        when(movieService.deleteMovie(3L)).thenReturn(Optional.empty());
+        mvc.perform(delete("/api/movies/3").header("Authorization", admin)).andExpect(status().isNotFound());
+    }
 }
