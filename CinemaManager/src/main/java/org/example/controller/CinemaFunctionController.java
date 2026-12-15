@@ -22,6 +22,11 @@ public class CinemaFunctionController {
         return service.getAllFunctions();
     }
 
+    @GetMapping("/{functionId}/occupied-seats")
+    public List<org.example.dto.SeatDTO> getOccupiedSeats(@PathVariable Long functionId) {
+        return service.getOccupiedSeats(functionId);
+    }
+
     @PostMapping("/movie/{movieId}/room/{roomId}")
     public ResponseEntity<?> createFunction(@PathVariable Long movieId,
                                             @PathVariable Long roomId,

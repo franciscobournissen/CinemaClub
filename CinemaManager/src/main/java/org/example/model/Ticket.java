@@ -4,7 +4,9 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "tickets")
+@Table(name = "tickets", uniqueConstraints = @UniqueConstraint(
+        name = "unique_seat_per_function",
+        columnNames = {"function_id", "row_number", "col_number"}))
 public class Ticket {
 
     @Id

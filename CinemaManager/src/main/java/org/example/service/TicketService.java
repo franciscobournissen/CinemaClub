@@ -1,18 +1,24 @@
 package org.example.service;
 
 import org.example.model.CinemaFunction;
+import org.example.model.CinemaRoom;
 import org.example.model.Ticket;
 import org.example.model.User;
 import org.example.repository.CinemaFunctionRepository;
 import org.example.repository.CinemaRoomRepository;
 import org.example.repository.TicketRepository;
 import org.example.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
 public class TicketService {
+
+    private static final Logger log = LoggerFactory.getLogger(TicketService.class);
 
     private final TicketRepository ticketRepository;
     private final UserRepository userRepository;
@@ -28,8 +34,9 @@ public class TicketService {
 
     public Ticket buyTicket(Long userId, Long functionId, int row, int col) {
 
+        String occupiedMsg = "¡Bloqueado! El asiento Fila " + row + " Columna " + col + " ya está ocupado para esta función.";
         if (ticketRepository.existsByFunctionIdAndRowNumberAndColNumber(functionId, row, col)) {
-            throw new IllegalStateException("¡Bloqueado! El asiento Fila " + row + " Columna " + col + " ya está ocupado para esta función.");
+            throw new IllegalStateException(occupiedMsg);
         }
 
         User user = userRepository.findById(userId)
@@ -38,8 +45,22 @@ public class TicketService {
         CinemaFunction function = functionRepository.findById(functionId)
                 .orElseThrow(() -> new IllegalArgumentException("Función no encontrada"));
 
+        CinemaRoom room = function.getRoom();
+        if (row < 1 || row > room.getTotalRows() || col < 1 || col > room.getTotalCols()) {
+            throw new IllegalArgumentException("El asiento Fila " + row + " Columna " + col + " no existe en "
+                    + room.getName() + " (" + room.getTotalRows() + " filas x " + room.getTotalCols() + " columnas).");
+        }
+
         Ticket newTicket = new Ticket(user, function, row, col);
-        return ticketRepository.save(newTicket);
+        try {
+            return ticketRepository.saveAndFlush(newTicket);
+        } catch (DataIntegrityViolationException e) {
+            // Carrera: otro request vendió el mismo asiento entre el chequeo y el insert.
+            // Se registra la causa real por si fuera otra violación de integridad distinta.
+            log.warn("Violación de integridad al vender asiento (función {}, fila {}, col {}): {}",
+                    functionId, row, col, e.getMostSpecificCause().getMessage());
+            throw new IllegalStateException(occupiedMsg);
+        }
     }
 
     public List<org.example.dto.TicketResponseDTO> getTicketsByUser(Long userId) {

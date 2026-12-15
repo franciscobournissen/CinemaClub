@@ -5,6 +5,7 @@ import org.example.controller.*;
 import org.example.exception.GlobalExceptionHandler;
 import org.example.dto.AuthResponse;
 import org.example.dto.SalesSummaryDTO;
+import org.example.dto.SeatDTO;
 import org.example.model.Movie;
 import org.example.model.Role;
 import org.example.model.Ticket;
@@ -163,5 +164,22 @@ class SecurityRulesTest {
     void invalidTokenIs401() throws Exception {
         mvc.perform(get("/api/users").header("Authorization", "Bearer garbage"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void occupiedSeats_requiresLoginAndReturnsJson() throws Exception {
+        when(functionService.getOccupiedSeats(1L)).thenReturn(List.of(new SeatDTO(5, 5)));
+        mvc.perform(get("/api/functions/1/occupied-seats")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/functions/1/occupied-seats").header("Authorization", bearer(2, Role.CLIENT)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].rowNumber").value(5))
+                .andExpect(jsonPath("$[0].colNumber").value(5));
+    }
+
+    @Test
+    void occupiedSeats_unknownFunctionIs400() throws Exception {
+        when(functionService.getOccupiedSeats(9L)).thenThrow(new IllegalArgumentException("Función no encontrada"));
+        mvc.perform(get("/api/functions/9/occupied-seats").header("Authorization", bearer(2, Role.CLIENT)))
+                .andExpect(status().isBadRequest());
     }
 }
