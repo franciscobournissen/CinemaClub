@@ -18,4 +18,43 @@ describe('FunctionService', () => {
     expect(result).toEqual([{ rowNumber: 5, colNumber: 5 }]);
     http.verify();
   });
+
+  describe('admin operations', () => {
+    function setup() {
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      return { service: TestBed.inject(FunctionService), http: TestBed.inject(HttpTestingController) };
+    }
+
+    it('checkFunction posts the request to /functions/check', () => {
+      const { service, http } = setup();
+      const body = { movieId: 1, roomId: 2, startTime: '2026-12-20T20:00:00', price: 4200 };
+      let result: unknown;
+      service.checkFunction(body).subscribe(r => (result = r));
+      const req = http.expectOne(`${environment.apiUrl}/functions/check`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(body);
+      req.flush({ endTime: '2026-12-20T22:30:00', errors: [] });
+      expect(result).toEqual({ endTime: '2026-12-20T22:30:00', errors: [] });
+      http.verify();
+    });
+
+    it('createFunction posts to /functions/movie/{m}/room/{r}', () => {
+      const { service, http } = setup();
+      service.createFunction(1, 2, { startTime: '2026-12-20T20:00:00', price: 4200 }).subscribe();
+      const req = http.expectOne(`${environment.apiUrl}/functions/movie/1/room/2`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ startTime: '2026-12-20T20:00:00', price: 4200 });
+      req.flush({});
+      http.verify();
+    });
+
+    it('deleteFunction sends DELETE /functions/{id}', () => {
+      const { service, http } = setup();
+      service.deleteFunction(9).subscribe();
+      const req = http.expectOne(`${environment.apiUrl}/functions/9`);
+      expect(req.request.method).toBe('DELETE');
+      req.flush({});
+      http.verify();
+    });
+  });
 });

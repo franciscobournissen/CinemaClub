@@ -1,0 +1,221 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { forkJoin } from 'rxjs';
+
+import { FunctionService } from '../../services/function.service';
+import { MovieService } from '../../services/movie.service';
+import { RoomService } from '../../services/room.service';
+import { CinemaFunction } from '../../models/cinema-function.model';
+import { CinemaRoom } from '../../models/cinema-room.model';
+import { Movie } from '../../models/movie.model';
+import { FunctionCheckResponse } from '../../models/function-check.model';
+import { extractErrorMessage } from '../../models/api-error.model';
+import { RoomLabelPipe } from '../../pipes/room-label.pipe';
+
+function pad(n: number) {
+  return String(n).padStart(2, '0');
+}
+
+/** Local "yyyy-MM-ddTHH:mm" as used by datetime-local inputs. */
+function toLocalInput(d: Date) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+@Component({
+  selector: 'app-admin-funciones',
+  standalone: true,
+  imports: [RoomLabelPipe],
+  templateUrl: './admin-funciones.html',
+  styleUrls: ['./admin-funciones.css']
+})
+export class AdminFuncionesComponent implements OnInit {
+
+  private functionService = inject(FunctionService);
+  private movieService = inject(MovieService);
+  private roomService = inject(RoomService);
+
+  functions = signal<CinemaFunction[]>([]);
+  movies = signal<Movie[]>([]);
+  rooms = signal<CinemaRoom[]>([]);
+  loading = signal(true);
+  loadError = signal(false);
+  optionsError = signal(false);
+
+  step = signal<'form' | 'review'>('form');
+  movieId = signal<number | null>(null);
+  roomId = signal<number | null>(null);
+  startTime = signal('');
+  price = signal<number | null>(null);
+  minStart = toLocalInput(new Date());
+
+  checking = signal(false);
+  check = signal<FunctionCheckResponse | null>(null);
+  confirmed = signal(false);
+  publishing = signal(false);
+  reviewError = signal<string | null>(null);
+  message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  confirmingId = signal<number | null>(null);
+  deletingId = signal<number | null>(null);
+
+  sorted = computed(() =>
+    [...this.functions()].sort((a, b) => a.startTime.localeCompare(b.startTime)));
+
+  selectedMovie = computed(() => this.movies().find(m => m.id === this.movieId()) ?? null);
+  selectedRoom = computed(() => this.rooms().find(r => r.id === this.roomId()) ?? null);
+
+  valid = computed(() => {
+    const p = this.price();
+    return this.movieId() !== null && this.roomId() !== null
+      && this.startTime() !== ''
+      && p !== null && Number.isFinite(p) && p > 0;
+  });
+
+  canPublish = computed(() =>
+    this.step() === 'review' && !!this.check() && this.check()!.errors.length === 0
+    && this.confirmed() && !this.publishing());
+
+  ngOnInit() {
+    this.loadFunctions();
+    forkJoin({ movies: this.movieService.getMovies(), rooms: this.roomService.getRooms() }).subscribe({
+      next: ({ movies, rooms }) => {
+        this.movies.set(movies);
+        this.rooms.set(rooms);
+      },
+      error: (err) => {
+        console.error('Error trayendo películas/salas:', err);
+        this.optionsError.set(true);
+      }
+    });
+  }
+
+  loadFunctions() {
+    this.loading.set(true);
+    this.loadError.set(false);
+    this.functionService.getAllFunctions().subscribe({
+      next: (data) => {
+        this.functions.set(data);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        console.error('Error trayendo funciones:', err);
+        this.loadError.set(true);
+        this.loading.set(false);
+      }
+    });
+  }
+
+  isPast(f: CinemaFunction) {
+    return new Date(f.startTime).getTime() < Date.now();
+  }
+
+  formatPrice(price: number) {
+    return '$' + price.toLocaleString('es-AR');
+  }
+
+  formatDate(iso: string) {
+    return new Date(iso).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  private isoStart() {
+    const s = this.startTime();
+    return s.length === 16 ? s + ':00' : s;
+  }
+
+  // Any edit invalidates a previous review.
+  private invalidate() {
+    this.check.set(null);
+    this.confirmed.set(false);
+    this.reviewError.set(null);
+  }
+
+  onMovie(v: string) { this.movieId.set(v === '' ? null : Number(v)); this.invalidate(); }
+  onRoom(v: string) { this.roomId.set(v === '' ? null : Number(v)); this.invalidate(); }
+  onStart(v: string) { this.startTime.set(v); this.invalidate(); }
+  onPrice(v: string) { this.price.set(v === '' ? null : Number(v)); this.invalidate(); }
+
+  review() {
+    if (!this.valid() || this.checking()) return;
+    this.checking.set(true);
+    this.message.set(null);
+    this.invalidate();
+    this.functionService.checkFunction({
+      movieId: this.movieId() as number,
+      roomId: this.roomId() as number,
+      startTime: this.isoStart(),
+      price: this.price() as number
+    }).subscribe({
+      next: (res) => {
+        this.check.set(res);
+        this.checking.set(false);
+        this.step.set('review');
+      },
+      error: (err) => {
+        this.checking.set(false);
+        this.message.set({ type: 'error', text: extractErrorMessage(err, 'No pudimos verificar los datos. Intentá de nuevo.') });
+      }
+    });
+  }
+
+  backToEdit() {
+    if (this.publishing()) return;
+    this.invalidate();
+    this.step.set('form');
+  }
+
+  publish() {
+    if (!this.canPublish()) return;
+    this.publishing.set(true);
+    this.reviewError.set(null);
+    this.functionService.createFunction(this.movieId() as number, this.roomId() as number, {
+      startTime: this.isoStart(),
+      price: this.price() as number
+    }).subscribe({
+      next: () => {
+        this.publishing.set(false);
+        this.movieId.set(null);
+        this.roomId.set(null);
+        this.startTime.set('');
+        this.price.set(null);
+        this.invalidate();
+        this.step.set('form');
+        this.message.set({ type: 'success', text: 'Función publicada.' });
+        this.loadFunctions();
+      },
+      error: (err) => {
+        this.publishing.set(false);
+        this.reviewError.set(extractErrorMessage(err, 'No pudimos publicar la función. Intentá de nuevo.'));
+      }
+    });
+  }
+
+  askDelete(id: number) {
+    this.confirmingId.set(id);
+  }
+
+  cancelDelete() {
+    this.confirmingId.set(null);
+  }
+
+  confirmDelete(id: number) {
+    if (this.deletingId() !== null) return;
+    this.deletingId.set(id);
+    this.message.set(null);
+    this.functionService.deleteFunction(id).subscribe({
+      next: () => {
+        this.functions.update(list => list.filter(f => f.id !== id));
+        this.deletingId.set(null);
+        this.confirmingId.set(null);
+        this.message.set({ type: 'success', text: 'Función eliminada.' });
+      },
+      error: (err) => {
+        this.deletingId.set(null);
+        this.confirmingId.set(null);
+        const text = err?.status === 404
+          ? 'La función ya no existe.'
+          : extractErrorMessage(err, 'No pudimos eliminar la función. Intentá de nuevo.');
+        this.message.set({ type: 'error', text });
+        if (err?.status === 404) this.functions.update(list => list.filter(f => f.id !== id));
+      }
+    });
+  }
+}

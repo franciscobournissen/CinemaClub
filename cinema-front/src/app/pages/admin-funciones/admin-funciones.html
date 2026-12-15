@@ -1,0 +1,144 @@
+<section>
+  <h1 class="page-title">🗓️ Funciones</h1>
+  <p class="page-subtitle">Programá y administrá las funciones de Cine Astral.</p>
+
+  @if (message(); as msg) {
+    <p class="alert" [class.alert-success]="msg.type === 'success'" [class.alert-error]="msg.type === 'error'" role="status">
+      {{ msg.text }}
+    </p>
+  }
+
+  <div class="card">
+    @if (step() === 'form') {
+      <h2 class="card-title">Nueva función</h2>
+      @if (optionsError()) {
+        <p class="alert alert-error">No pudimos cargar películas y salas.</p>
+      }
+      <form class="function-form" (submit)="$event.preventDefault(); review()">
+        <div class="field">
+          <label for="fn-movie">Película</label>
+          <select id="fn-movie" required (change)="onMovie($any($event.target).value)">
+            <option value="" [selected]="movieId() === null">Elegí una película</option>
+            @for (m of movies(); track m.id) {
+              <option [value]="m.id" [selected]="movieId() === m.id">{{ m.title }} ({{ m.lengthMin }} min)</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="fn-room">Sala</label>
+          <select id="fn-room" required (change)="onRoom($any($event.target).value)">
+            <option value="" [selected]="roomId() === null">Elegí una sala</option>
+            @for (r of rooms(); track r.id) {
+              <option [value]="r.id" [selected]="roomId() === r.id">{{ r.name | roomLabel }} ({{ r.totalRows }} x {{ r.totalCols }})</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="fn-start">Fecha y hora de inicio</label>
+          <input id="fn-start" type="datetime-local" required [min]="minStart" [value]="startTime()" (input)="onStart($any($event.target).value)" />
+        </div>
+        <div class="field">
+          <label for="fn-price">Precio</label>
+          <input id="fn-price" type="number" min="1" step="any" required [value]="price() ?? ''" (input)="onPrice($any($event.target).value)" />
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-review" [disabled]="!valid() || checking()">
+            {{ checking() ? 'Verificando…' : 'Revisar' }}
+          </button>
+        </div>
+      </form>
+    } @else {
+      <h2 class="card-title">Revisá los datos antes de publicar</h2>
+      <div class="summary">
+        <dl>
+          <dt>Película</dt>
+          <dd>{{ selectedMovie()?.title }} ({{ selectedMovie()?.lengthMin }} min)</dd>
+          <dt>Sala</dt>
+          <dd>{{ selectedRoom()?.name | roomLabel }} · capacidad {{ (selectedRoom()?.totalRows ?? 0) * (selectedRoom()?.totalCols ?? 0) }} butacas ({{ selectedRoom()?.totalRows }} x {{ selectedRoom()?.totalCols }})</dd>
+          <dt>Inicio</dt>
+          <dd>{{ formatDate(startTime()) }}</dd>
+          <dt>Fin estimado</dt>
+          <dd class="end-time">{{ check() ? formatDate(check()!.endTime) : '' }}</dd>
+          <dt>Precio</dt>
+          <dd>{{ formatPrice(price() ?? 0) }}</dd>
+        </dl>
+      </div>
+
+      @if (check()?.errors?.length) {
+        <div class="alert alert-error check-errors" role="alert">
+          <strong>No se puede publicar:</strong>
+          <ul>
+            @for (e of check()!.errors; track e) {
+              <li>{{ e }}</li>
+            }
+          </ul>
+        </div>
+      } @else {
+        <p class="alert publish-notice">Al confirmar, la función se publica y los clientes podrán comprar entradas.</p>
+        <label class="confirm-check">
+          <input type="checkbox" [checked]="confirmed()" [disabled]="publishing()" (change)="confirmed.set($any($event.target).checked)" />
+          Revisé los datos y son correctos
+        </label>
+      }
+
+      @if (reviewError(); as err) {
+        <p class="alert alert-error review-error" role="alert">{{ err }}</p>
+      }
+
+      <div class="form-actions">
+        <button type="button" class="btn btn-secondary btn-back" [disabled]="publishing()" (click)="backToEdit()">Volver a editar</button>
+        <button type="button" class="btn btn-primary btn-publish" [disabled]="!canPublish()" (click)="publish()">
+          {{ publishing() ? 'Publicando…' : 'Confirmar y publicar' }}
+        </button>
+      </div>
+    }
+  </div>
+
+  <div class="card">
+    @if (loading()) {
+      <p class="empty-state">Cargando funciones…</p>
+    } @else if (loadError()) {
+      <p class="alert alert-error">No pudimos cargar las funciones.</p>
+    } @else {
+      <table class="functions-table">
+        <thead>
+          <tr>
+            <th>Película</th>
+            <th>Sala</th>
+            <th>Fecha y hora</th>
+            <th>Precio</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of sorted(); track f.id) {
+            <tr class="function-row" [class.past]="isPast(f)">
+              <td>{{ f.movie.title }}</td>
+              <td>{{ f.room.name | roomLabel }}</td>
+              <td>
+                {{ formatDate(f.startTime) }}
+                @if (isPast(f)) {
+                  <span class="badge-past">Finalizada</span>
+                }
+              </td>
+              <td>{{ formatPrice(f.price) }}</td>
+              <td class="actions">
+                @if (confirmingId() === f.id) {
+                  <span class="confirm">¿Eliminar?</span>
+                  <button type="button" class="btn btn-primary btn-confirm-yes" [disabled]="deletingId() !== null" (click)="confirmDelete(f.id)">Sí</button>
+                  <button type="button" class="btn btn-secondary btn-confirm-no" [disabled]="deletingId() !== null" (click)="cancelDelete()">No</button>
+                } @else {
+                  <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null" (click)="askDelete(f.id)">Eliminar</button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty-state">Todavía no hay funciones.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+</section>

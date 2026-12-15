@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { CinemaFunction } from '../models/cinema-function.model';
+import { FunctionCheckRequest, FunctionCheckResponse, NewFunction } from '../models/function-check.model';
 import { OccupiedSeat } from '../models/ticket.model';
 
 @Injectable({
@@ -19,5 +20,17 @@ export class FunctionService {
 
   getOccupiedSeats(functionId: number): Observable<OccupiedSeat[]> {
     return this.http.get<OccupiedSeat[]>(`${this.apiUrl}/${functionId}/occupied-seats`);
+  }
+
+  checkFunction(req: FunctionCheckRequest): Observable<FunctionCheckResponse> {
+    return this.http.post<FunctionCheckResponse>(`${this.apiUrl}/check`, req);
+  }
+
+  createFunction(movieId: number, roomId: number, body: NewFunction): Observable<CinemaFunction> {
+    return this.http.post<CinemaFunction>(`${this.apiUrl}/movie/${movieId}/room/${roomId}`, body);
+  }
+
+  deleteFunction(id: number): Observable<CinemaFunction> {
+    return this.http.delete<CinemaFunction>(`${this.apiUrl}/${id}`);
   }
 }
