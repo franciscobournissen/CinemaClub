@@ -1,0 +1,3 @@
+# Copiar a application-local.properties (ignorado por git) y completar.
+# Generar un secreto: openssl rand -base64 48
+app.jwt.secret=CAMBIAR-por-un-secreto-aleatorio-de-al-menos-32-caracteres

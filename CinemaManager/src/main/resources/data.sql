@@ -17,8 +17,7 @@
 --  Al final reajusta las secuencias de identidad para que los proximos
 --  INSERT generados por la app no choquen con los ids fijos del seed.
 --
---  NOTA: los passwords van en texto plano a proposito (el backend
---  todavia no hashea). Cambiar cuando se agregue la capa de auth.
+--  NOTA: los passwords van hasheados con BCrypt (ver seccion Usuarios).
 -- =====================================================================
 
 -- ---------- Salas ----------
@@ -39,13 +38,26 @@ INSERT INTO movies (id, title, description, length_min, genre, classification) V
 ON CONFLICT DO NOTHING;
 
 -- ---------- Usuarios ----------
--- user 1 pensado como gerente/demo; 2 y 3 como clientes.
--- (el campo 'role' todavia no existe en el modelo - ver "Alcance futuro" en el proyecto)
-INSERT INTO users (id, name, email, password) VALUES
-  (1, 'Gerente Demo', 'gerente@cineastral.test', 'admin1234'),
-  (2, 'Ana Gomez',    'ana@example.com',         'demo1234'),
-  (3, 'Luca Perez',   'luca@example.com',        'demo1234')
+-- user 1 es el ADMIN por defecto (gerente); 2 y 3 son clientes de demo.
+-- Passwords hasheados con BCrypt. Credenciales de DESARROLLO:
+--   admin:   gerente@cineastral.test / admin1234
+--   clientes: ana@example.com, luca@example.com / demo1234
+-- Cambiar la clave del admin antes de cualquier despliegue real.
+INSERT INTO users (id, name, email, password, role) VALUES
+  (1, 'Gerente Demo', 'gerente@cineastral.test', '$2y$10$Z9sDmaOK04EOetsUMQ.5veSSQjMIsbOhIPP2uM6hGsb8lUqc1Tk6W', 'ADMIN'),
+  (2, 'Ana Gomez',    'ana@example.com',         '$2y$10$xTAgRJX595QG2E36/cRTKeyYOEVO0SpyA8mls4/XenmBqlQUFkPL.', 'CLIENT'),
+  (3, 'Luca Perez',   'luca@example.com',        '$2y$10$xTAgRJX595QG2E36/cRTKeyYOEVO0SpyA8mls4/XenmBqlQUFkPL.', 'CLIENT')
 ON CONFLICT DO NOTHING;
+
+-- Migracion de bases ya existentes (seed anterior con passwords en texto plano
+-- y sin rol). Solo toca filas cuyo password todavia NO es un hash BCrypt:
+-- una vez migradas no pisa claves cambiadas despues, pero en una base vieja
+-- (todo en texto plano) SI reemplaza el password de las 3 cuentas del seed por
+-- las credenciales de desarrollo de arriba.
+UPDATE users SET role = 'ADMIN', password = '$2y$10$Z9sDmaOK04EOetsUMQ.5veSSQjMIsbOhIPP2uM6hGsb8lUqc1Tk6W'
+  WHERE email = 'gerente@cineastral.test' AND password NOT LIKE '$2%';
+UPDATE users SET role = 'CLIENT', password = '$2y$10$xTAgRJX595QG2E36/cRTKeyYOEVO0SpyA8mls4/XenmBqlQUFkPL.'
+  WHERE email IN ('ana@example.com', 'luca@example.com') AND password NOT LIKE '$2%';
 
 -- ---------- Funciones ----------
 -- Horarios relativos a "ahora" para que la cartelera siempre muestre funciones futuras.
@@ -77,3 +89,11 @@ SELECT setval(pg_get_serial_sequence('movies',           'id'), COALESCE((SELECT
 SELECT setval(pg_get_serial_sequence('users',            'id'), COALESCE((SELECT MAX(id) FROM users),            1));
 SELECT setval(pg_get_serial_sequence('cinema_functions', 'id'), COALESCE((SELECT MAX(id) FROM cinema_functions), 1));
 SELECT setval(pg_get_serial_sequence('tickets',          'id'), COALESCE((SELECT MAX(id) FROM tickets),          1));
+
+-- ---------- Garantia de admin ----------
+-- Si la base ya tenia otro usuario con id 1, el INSERT de arriba omitio al gerente
+-- (ON CONFLICT por id). Despues del reajuste de secuencias, lo crea con un id libre.
+-- En una base nueva esto no hace nada (el gerente ya existe).
+INSERT INTO users (name, email, password, role)
+SELECT 'Gerente Demo', 'gerente@cineastral.test', '$2y$10$Z9sDmaOK04EOetsUMQ.5veSSQjMIsbOhIPP2uM6hGsb8lUqc1Tk6W', 'ADMIN'
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = 'gerente@cineastral.test');
