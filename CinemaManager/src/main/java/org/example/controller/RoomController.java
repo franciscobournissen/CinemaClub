@@ -1,10 +1,9 @@
 package org.example.controller;
 
 import org.example.model.CinemaRoom;
-import org.example.repository.CinemaRoomRepository;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.example.service.RoomService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -12,14 +11,29 @@ import java.util.List;
 @RequestMapping("/api/rooms")
 public class RoomController {
 
-    private final CinemaRoomRepository roomRepository;
+    private final RoomService service;
 
-    public RoomController(CinemaRoomRepository roomRepository) {
-        this.roomRepository = roomRepository;
+    public RoomController(RoomService service) {
+        this.service = service;
     }
 
     @GetMapping
     public List<CinemaRoom> getAllRooms() {
-        return roomRepository.findAll();
+        return service.getAllRooms();
+    }
+
+    @PostMapping
+    public ResponseEntity<CinemaRoom> createRoom(@RequestBody CinemaRoom room) {
+        return ResponseEntity.ok(service.createRoom(room));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<CinemaRoom> updateRoom(@PathVariable Long id, @RequestBody CinemaRoom room) {
+        return service.updateRoom(id, room).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<CinemaRoom> deleteRoom(@PathVariable Long id) {
+        return service.deleteRoom(id).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 }
