@@ -30,11 +30,39 @@ export interface RoomOccupancy {
   occupancy: number;
 }
 
+export interface MovieSales {
+  movieId: number;
+  title: string;
+  ticketsSold: number;
+  revenue: number;
+}
+
+// date: "2026-12-16" (día local, sin hora).
+export interface DailySales {
+  date: string;
+  ticketsSold: number;
+  revenue: number;
+}
+
+// startTime: "2026-12-17T20:00:00" (hora local); occupancy de 0 a 100.
+export interface FunctionOccupancy {
+  functionId: number;
+  movieTitle: string;
+  roomName: string;
+  startTime: string;
+  capacity: number;
+  ticketsSold: number;
+  occupancy: number;
+}
+
 export interface SalesSummary {
   ticketsSold: number;
   totalRevenue: number;
   averageOccupancy: number;
   rooms: RoomOccupancy[];
+  topMovies: MovieSales[];
+  dailySales: DailySales[];
+  upcomingFunctions: FunctionOccupancy[];
 }
 
 // Respuesta cruda de POST /api/tickets/buy (la entidad Ticket completa).

@@ -104,12 +104,15 @@ class SecurityRulesTest {
 
     @Test
     void summary_isAdminOnly() throws Exception {
-        when(ticketService.getSalesSummary()).thenReturn(new SalesSummaryDTO(0, 0, 0, List.of()));
+        when(ticketService.getSalesSummary()).thenReturn(new SalesSummaryDTO(0, 0, 0, List.of(), List.of(), List.of(), List.of()));
         mvc.perform(get("/api/tickets/summary")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/tickets/summary").header("Authorization", bearer(2, Role.CLIENT)))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/tickets/summary").header("Authorization", bearer(1, Role.ADMIN)))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.topMovies").isArray())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.dailySales").isArray())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.upcomingFunctions").isArray());
     }
 
     @Test

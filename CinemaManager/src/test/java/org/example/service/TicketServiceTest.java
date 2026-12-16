@@ -10,7 +10,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.*;
+import java.util.List;
 import java.util.Optional;
+import org.example.dto.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -146,5 +148,96 @@ class TicketServiceTest {
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> service.buyTicket(1L, 2L, 3, 4));
         assertTrue(ex.getMessage().startsWith("La función de «Dune» ya comenzó (20/12 17:00)"));
         verify(ticketRepository, never()).saveAndFlush(any());
+    }
+
+    // ---- getSalesSummary ----
+
+    private SalesSummaryDTO summary() {
+        return service.getSalesSummary();
+    }
+
+    private static MovieSalesDTO ms(long id, String title, long sold, long rev) {
+        return new MovieSalesDTO(id, title, sold, rev);
+    }
+
+    @Test
+    void existingSummaryFieldsUnchanged() {
+        CinemaRoom room = new CinemaRoom("Sala A", 10, 8);
+        room.setId(5L);
+        when(roomRepository.findAll()).thenReturn(List.of(room));
+        when(functionRepository.countByRoomId(5L)).thenReturn(2L);
+        when(ticketRepository.countByFunctionRoomId(5L)).thenReturn(16L);
+        when(ticketRepository.count()).thenReturn(16L);
+        when(ticketRepository.sumRevenue()).thenReturn(1600L);
+        SalesSummaryDTO s = summary();
+        assertEquals(16, s.ticketsSold());
+        assertEquals(1600, s.totalRevenue());
+        assertEquals(10.0, s.averageOccupancy());
+        assertEquals(1, s.rooms().size());
+        assertEquals(10.0, s.rooms().get(0).occupancy());
+        assertTrue(s.topMovies().isEmpty());
+        assertTrue(s.upcomingFunctions().isEmpty());
+        assertEquals(7, s.dailySales().size());
+        verify(ticketRepository, never()).countByFunctionIds(any());
+    }
+
+    @Test
+    void topMoviesOrderedLimitedAndTieBroken() {
+        when(ticketRepository.findMovieSales()).thenReturn(List.of(
+                ms(1, "Zeta", 5, 500), ms(2, "Beta", 5, 900), ms(3, "Alpha", 5, 500),
+                ms(4, "Top", 9, 100), ms(5, "E", 1, 10), ms(6, "F", 2, 10),
+                ms(7, "Empty", 0, 0), ms(8, "G", 3, 10)));
+        List<MovieSalesDTO> top = summary().topMovies();
+        assertEquals(List.of("Top", "Beta", "Alpha", "Zeta", "G"), top.stream().map(MovieSalesDTO::title).toList());
+    }
+
+    @Test
+    void topMoviesExcludesMoviesWithoutSales() {
+        when(ticketRepository.findMovieSales()).thenReturn(List.of(ms(1, "A", 0, 0), ms(2, "B", 1, 50)));
+        assertEquals(List.of(2L), summary().topMovies().stream().map(MovieSalesDTO::movieId).toList());
+    }
+
+    @Test
+    void dailySalesHasSevenDaysOldestFirstZeroFilled() {
+        LocalDate today = NOW.toLocalDate();
+        when(ticketRepository.findDailySalesSince(any())).thenReturn(List.of(
+                new DailySalesDTO(today, 3, 300), new DailySalesDTO(today.minusDays(6), 1, 100)));
+        List<DailySalesDTO> days = summary().dailySales();
+        assertEquals(7, days.size());
+        assertEquals(new DailySalesDTO(today.minusDays(6), 1, 100), days.get(0));
+        assertEquals(new DailySalesDTO(today.minusDays(3), 0, 0), days.get(3));
+        assertEquals(new DailySalesDTO(today, 3, 300), days.get(6));
+    }
+
+    @Test
+    void dailySalesWindowStartsAtMidnightSixDaysAgo() {
+        LocalDateTime justAfterMidnight = LocalDateTime.of(2026, 12, 21, 0, 0, 1);
+        TicketService s = new TicketService(ticketRepository, userRepository, functionRepository, roomRepository,
+                Clock.fixed(justAfterMidnight.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()));
+        List<DailySalesDTO> days = s.getSalesSummary().dailySales();
+        assertEquals(LocalDate.of(2026, 12, 15), days.get(0).date());
+        assertEquals(LocalDate.of(2026, 12, 21), days.get(6).date());
+        verify(ticketRepository).findDailySalesSince(LocalDateTime.of(2026, 12, 15, 0, 0));
+    }
+
+    private CinemaFunction fn(long id, String title, String room, int rows, int cols, LocalDateTime start) {
+        CinemaFunction f = new CinemaFunction(new Movie(title, 100, "G", "TP"), new CinemaRoom(room, rows, cols), start, 100);
+        f.setId(id);
+        return f;
+    }
+
+    @Test
+    void upcomingFunctionsOccupancyRoundingAndZeroCapacity() {
+        CinemaFunction a = fn(1, "Dune", "Sala A", 10, 8, NOW.plusHours(1));
+        CinemaFunction b = fn(2, "Alien", "Sala B", 3, 1, NOW.plusHours(2));
+        CinemaFunction c = fn(3, "Zero", "Sala C", 0, 0, NOW.plusHours(3));
+        when(functionRepository.findTop8ByStartTimeAfterOrderByStartTimeAsc(NOW)).thenReturn(List.of(a, b, c));
+        when(ticketRepository.countByFunctionIds(List.of(1L, 2L, 3L))).thenReturn(List.of(
+                new FunctionTicketCount(1L, 20), new FunctionTicketCount(2L, 1)));
+        List<FunctionOccupancyDTO> up = summary().upcomingFunctions();
+        assertEquals(new FunctionOccupancyDTO(1L, "Dune", "Sala A", NOW.plusHours(1), 80, 20, 25.0), up.get(0));
+        assertEquals(new FunctionOccupancyDTO(2L, "Alien", "Sala B", NOW.plusHours(2), 3, 1, 33.3), up.get(1));
+        assertEquals(new FunctionOccupancyDTO(3L, "Zero", "Sala C", NOW.plusHours(3), 0, 0, 0.0), up.get(2));
+        verify(ticketRepository, times(1)).countByFunctionIds(any());
     }
 }

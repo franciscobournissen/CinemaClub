@@ -13,9 +13,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -121,8 +125,55 @@ public class TicketService {
                 ticketsSold,
                 ticketRepository.sumRevenue(),
                 percentage(ticketsSold, totalSeats),
-                rooms
+                rooms,
+                topMovies(),
+                dailySales(),
+                upcomingFunctions()
         );
+    }
+
+    // Ingreso por película = precio ACTUAL de la función de cada ticket (igual que totalRevenue).
+    private List<org.example.dto.MovieSalesDTO> topMovies() {
+        return ticketRepository.findMovieSales().stream()
+                .filter(m -> m.ticketsSold() > 0)
+                .sorted(Comparator.comparingLong(org.example.dto.MovieSalesDTO::ticketsSold).reversed()
+                        .thenComparing(Comparator.comparingLong(org.example.dto.MovieSalesDTO::revenue).reversed())
+                        .thenComparing(org.example.dto.MovieSalesDTO::title))
+                .limit(5)
+                .toList();
+    }
+
+    // Últimos 7 días calendario incluyendo hoy, del más antiguo al más reciente, con ceros en días sin ventas.
+    private List<org.example.dto.DailySalesDTO> dailySales() {
+        LocalDate today = LocalDate.now(clock);
+        LocalDate first = today.minusDays(6);
+        Map<LocalDate, org.example.dto.DailySalesDTO> byDay = new HashMap<>();
+        for (org.example.dto.DailySalesDTO d : ticketRepository.findDailySalesSince(first.atStartOfDay())) {
+            byDay.merge(d.date(), d, (a, b) -> new org.example.dto.DailySalesDTO(
+                    a.date(), a.ticketsSold() + b.ticketsSold(), a.revenue() + b.revenue()));
+        }
+        return first.datesUntil(today.plusDays(1))
+                .map(day -> byDay.getOrDefault(day, new org.example.dto.DailySalesDTO(day, 0, 0)))
+                .toList();
+    }
+
+    private List<org.example.dto.FunctionOccupancyDTO> upcomingFunctions() {
+        List<CinemaFunction> next = functionRepository
+                .findTop8ByStartTimeAfterOrderByStartTimeAsc(LocalDateTime.now(clock));
+        if (next.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Long> sold = new HashMap<>();
+        ticketRepository.countByFunctionIds(next.stream().map(CinemaFunction::getId).toList())
+                .forEach(c -> sold.put(c.functionId(), c.ticketsSold()));
+        return next.stream()
+                .map(f -> {
+                    int capacity = f.getRoom().getTotalRows() * f.getRoom().getTotalCols();
+                    long count = sold.getOrDefault(f.getId(), 0L);
+                    return new org.example.dto.FunctionOccupancyDTO(f.getId(), f.getMovie().getTitle(),
+                            f.getRoom().getName(), f.getStartTime(), capacity, count, percentage(count, capacity));
+                })
+                .toList();
     }
 
     // Porcentaje con un decimal; 0 si no hay asientos (evita dividir por cero).
