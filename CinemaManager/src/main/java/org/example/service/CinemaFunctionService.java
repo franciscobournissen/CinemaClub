@@ -71,6 +71,16 @@ public class CinemaFunctionService {
         }
     }
 
+    /**
+     * Lower bound (exclusive) for the start of any function that could overlap one starting at
+     * {@code newStart}. An existing function overlaps only if existingStart + its length + buffer > newStart;
+     * its length is at most {@code maxLengthMin}, so existingStart > newStart - (maxLengthMin + buffer).
+     * The window is a superset of every real conflict; the exact check stays in {@link #validate}.
+     */
+    static LocalDateTime earliestCandidateStart(LocalDateTime newStart, int maxLengthMin) {
+        return newStart.minusMinutes((long) maxLengthMin + CLEANING_BUFFER_MIN);
+    }
+
     /** Single source of truth for both the dry-run check and the real create. */
     private Validation validate(Movie movie, CinemaRoom room, LocalDateTime start, int price) {
         List<String> invalid = new ArrayList<>();
@@ -86,7 +96,8 @@ public class CinemaFunctionService {
         }
         if (start != null) {
             LocalDateTime newEnd = start.plusMinutes(movie.getLengthMin() + CLEANING_BUFFER_MIN);
-            for (CinemaFunction other : functionRepository.findByRoomId(room.getId())) {
+            LocalDateTime earliestStart = earliestCandidateStart(start, movieRepository.findMaxLengthMin());
+            for (CinemaFunction other : functionRepository.findOverlapCandidates(room.getId(), earliestStart, newEnd)) {
                 LocalDateTime otherStart = other.getStartTime();
                 LocalDateTime otherEnd = otherStart.plusMinutes(other.getMovie().getLengthMin() + CLEANING_BUFFER_MIN);
                 if (start.isBefore(otherEnd) && otherStart.isBefore(newEnd)) {
