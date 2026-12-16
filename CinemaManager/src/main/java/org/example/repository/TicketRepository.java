@@ -28,15 +28,15 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     long countByFunctionId(Long functionId);
 
-    @Query("SELECT COALESCE(SUM(t.function.price), 0) FROM Ticket t")
+    @Query("SELECT COALESCE(SUM(COALESCE(t.pricePaid, t.function.price)), 0) FROM Ticket t")
     long sumRevenue();
 
-    // Ingreso = precio ACTUAL de la función de cada ticket (misma definición que sumRevenue).
-    @Query("SELECT new org.example.dto.MovieSalesDTO(m.id, m.title, COUNT(t), COALESCE(SUM(f.price), 0)) "
+    // Ingreso = precio pagado (snapshot) de cada ticket, con fallback al precio de la función si es NULL (misma definición que sumRevenue).
+    @Query("SELECT new org.example.dto.MovieSalesDTO(m.id, m.title, COUNT(t), COALESCE(SUM(COALESCE(t.pricePaid, f.price)), 0)) "
             + "FROM Ticket t JOIN t.function f JOIN f.movie m GROUP BY m.id, m.title")
     List<org.example.dto.MovieSalesDTO> findMovieSales();
 
-    @Query("SELECT new org.example.dto.DailySalesDTO(cast(t.purchaseDate as LocalDate), COUNT(t), COALESCE(SUM(t.function.price), 0)) "
+    @Query("SELECT new org.example.dto.DailySalesDTO(cast(t.purchaseDate as LocalDate), COUNT(t), COALESCE(SUM(COALESCE(t.pricePaid, t.function.price)), 0)) "
             + "FROM Ticket t WHERE t.purchaseDate >= :from GROUP BY cast(t.purchaseDate as LocalDate)")
     List<org.example.dto.DailySalesDTO> findDailySalesSince(@Param("from") java.time.LocalDateTime from);
 

@@ -70,7 +70,7 @@ public class TicketService {
                     + room.getName() + " (" + room.getTotalRows() + " filas x " + room.getTotalCols() + " columnas).");
         }
 
-        Ticket newTicket = new Ticket(user, function, row, col);
+        Ticket newTicket = new Ticket(user, function, row, col, function.getPrice());
         try {
             return ticketRepository.saveAndFlush(newTicket);
         } catch (DataIntegrityViolationException e) {

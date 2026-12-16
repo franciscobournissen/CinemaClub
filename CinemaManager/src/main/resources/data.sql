@@ -90,6 +90,12 @@ SELECT setval(pg_get_serial_sequence('users',            'id'), COALESCE((SELECT
 SELECT setval(pg_get_serial_sequence('cinema_functions', 'id'), COALESCE((SELECT MAX(id) FROM cinema_functions), 1));
 SELECT setval(pg_get_serial_sequence('tickets',          'id'), COALESCE((SELECT MAX(id) FROM tickets),          1));
 
+-- ---------- Backfill del precio pagado ----------
+-- Solo rellena NULLs (tickets previos a la columna y los del seed): nunca pisa un valor ya guardado,
+-- asi un cambio posterior de precio de la funcion no se "deshace" al reiniciar.
+UPDATE tickets SET price_paid = (SELECT f.price FROM cinema_functions f WHERE f.id = tickets.function_id)
+WHERE price_paid IS NULL;
+
 -- ---------- Garantia de admin ----------
 -- Si la base ya tenia otro usuario con id 1, el INSERT de arriba omitio al gerente
 -- (ON CONFLICT por id). Despues del reajuste de secuencias, lo crea con un id libre.

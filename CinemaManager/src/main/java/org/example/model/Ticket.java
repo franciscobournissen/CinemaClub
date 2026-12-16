@@ -30,6 +30,10 @@ public class Ticket {
     @Column(name = "purchase_date")
     private LocalDateTime purchaseDate = LocalDateTime.now(); // Fecha automática
 
+    // Precio realmente pagado (snapshot al comprar). Nullable: filas previas se rellenan en data.sql.
+    @Column(name = "price_paid")
+    private Integer pricePaid;
+
     public Ticket() {
     }
 
@@ -40,7 +44,15 @@ public class Ticket {
         this.colNumber = colNumber;
     }
 
+    public Ticket(User user, CinemaFunction function, int rowNumber, int colNumber, Integer pricePaid) {
+        this(user, function, rowNumber, colNumber);
+        this.pricePaid = pricePaid;
+    }
+
     // Getters y Setters
+    public Integer getPricePaid() { return pricePaid; }
+    public void setPricePaid(Integer pricePaid) { this.pricePaid = pricePaid; }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

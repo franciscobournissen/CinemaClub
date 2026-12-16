@@ -45,6 +45,35 @@ class TicketServiceTest {
     }
 
     @Test
+    void storesFunctionPriceAsPricePaid() {
+        lookupsOk();
+        when(ticketRepository.saveAndFlush(any(Ticket.class))).thenAnswer(i -> i.getArgument(0));
+        service.buyTicket(1L, 2L, 3, 4);
+        var captor = org.mockito.ArgumentCaptor.forClass(Ticket.class);
+        verify(ticketRepository).saveAndFlush(captor.capture());
+        assertEquals(100, captor.getValue().getPricePaid());
+    }
+
+    @Test
+    void pricePaidDoesNotChangeWhenFunctionPriceChanges() {
+        lookupsOk();
+        when(ticketRepository.saveAndFlush(any(Ticket.class))).thenAnswer(i -> i.getArgument(0));
+        Ticket t = service.buyTicket(1L, 2L, 3, 4);
+        function.setPrice(9999);
+        assertEquals(100, t.getPricePaid());
+    }
+
+    @Test
+    void revenueQueriesUseSnapshotWithFallback() throws Exception {
+        for (String m : new String[]{"sumRevenue", "findMovieSales", "findDailySalesSince"}) {
+            var method = java.util.Arrays.stream(TicketRepository.class.getMethods())
+                    .filter(x -> x.getName().equals(m)).findFirst().orElseThrow();
+            String q = method.getAnnotation(org.springframework.data.jpa.repository.Query.class).value();
+            assertTrue(q.contains("COALESCE(t.pricePaid,"), m);
+        }
+    }
+
+    @Test
     void buysFreeSeat() {
         lookupsOk();
         when(ticketRepository.saveAndFlush(any(Ticket.class))).thenAnswer(i -> i.getArgument(0));
