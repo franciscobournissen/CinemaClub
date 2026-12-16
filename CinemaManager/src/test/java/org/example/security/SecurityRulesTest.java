@@ -46,6 +46,7 @@ class SecurityRulesTest {
 
     @MockBean AuthService authService;
     @MockBean UserRepository userRepository;
+    @MockBean UserService userService;
     @MockBean MovieService movieService;
     @MockBean CinemaFunctionService functionService;
     @MockBean TicketService ticketService;
@@ -56,7 +57,25 @@ class SecurityRulesTest {
         User u = new User("U" + id, "u" + id + "@example.com", "hash");
         u.setId(id);
         u.setRole(role);
+        when(userRepository.findById(id)).thenReturn(Optional.of(u));
         return "Bearer " + jwt.generateToken(u);
+    }
+
+    /** Token claiming tokenRole while the database holds dbRole (or no user at all when dbRole is null). */
+    private String bearerWithDb(long id, Role tokenRole, Role dbRole) {
+        User claim = new User("U" + id, "u" + id + "@example.com", "hash");
+        claim.setId(id);
+        claim.setRole(tokenRole);
+        String token = jwt.generateToken(claim);
+        if (dbRole == null) {
+            when(userRepository.findById(id)).thenReturn(Optional.empty());
+        } else {
+            User db = new User("U" + id, "u" + id + "@example.com", "hash");
+            db.setId(id);
+            db.setRole(dbRole);
+            when(userRepository.findById(id)).thenReturn(Optional.of(db));
+        }
+        return "Bearer " + token;
     }
 
     // ---- public ----
@@ -91,7 +110,7 @@ class SecurityRulesTest {
     void users_requiresAdminAndNeverLeaksPassword() throws Exception {
         User u = new User("Ana", "ana@example.com", "super-secret-hash");
         u.setRole(Role.CLIENT);
-        when(userRepository.findAll()).thenReturn(List.of(u));
+        when(userService.findAll()).thenReturn(List.of(u));
 
         mvc.perform(get("/api/users")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/users").header("Authorization", bearer(2, Role.CLIENT)))
@@ -100,6 +119,136 @@ class SecurityRulesTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].email").value("ana@example.com"))
                 .andExpect(jsonPath("$[0].password").doesNotExist());
+    }
+
+    // ---- role/user changes take effect immediately ----
+
+    @Test
+    void demotedUsersOldAdminTokenIsForbiddenOnAdminEndpoints() throws Exception {
+        String stale = bearerWithDb(1, Role.ADMIN, Role.CLIENT);
+        mvc.perform(get("/api/users").header("Authorization", stale)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/rooms").header("Authorization", stale)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void roleInTokenIsIgnoredInFavorOfDatabase() throws Exception {
+        String promoted = bearerWithDb(2, Role.CLIENT, Role.ADMIN);
+        when(userService.findAll()).thenReturn(List.of());
+        mvc.perform(get("/api/users").header("Authorization", promoted)).andExpect(status().isOk());
+    }
+
+    @Test
+    void deletedUsersTokenIs401() throws Exception {
+        String ghost = bearerWithDb(7, Role.ADMIN, null);
+        mvc.perform(get("/api/users").header("Authorization", ghost)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/functions/1/occupied-seats").header("Authorization", ghost))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void principalRoleComesFromDatabaseForOwnershipChecks() throws Exception {
+        // token says ADMIN but DB says CLIENT: cannot read someone else's tickets
+        String stale = bearerWithDb(3, Role.ADMIN, Role.CLIENT);
+        mvc.perform(get("/api/tickets/user/2").header("Authorization", stale)).andExpect(status().isForbidden());
+    }
+
+    // ---- user management ----
+
+    @Test
+    void createUser_authAndStatuses() throws Exception {
+        String body = "{\"name\":\"Ana\",\"email\":\"ana@example.com\",\"password\":\"secreta1\",\"role\":\"CLIENT\"}";
+        mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/users").header("Authorization", bearer(2, Role.CLIENT))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(userService);
+
+        User created = new User("Ana", "ana@example.com", "super-secret-hash");
+        created.setId(10L);
+        created.setRole(Role.CLIENT);
+        when(userService.create(any(), eq(1L))).thenReturn(created);
+        mvc.perform(post("/api/users").header("Authorization", bearer(1, Role.ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.email").value("ana@example.com"))
+                .andExpect(jsonPath("$.role").value("CLIENT"))
+                .andExpect(jsonPath("$.password").doesNotExist());
+        org.mockito.Mockito.verify(userService).create(new org.example.dto.UserCreateRequest(
+                "Ana", "ana@example.com", "secreta1", Role.CLIENT), 1L);
+
+        when(userService.create(any(), eq(1L))).thenThrow(new IllegalStateException("Ya existe una cuenta con ese email."));
+        mvc.perform(post("/api/users").header("Authorization", bearer(1, Role.ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Ya existe una cuenta con ese email."));
+        when(userService.create(any(), eq(1L))).thenThrow(new IllegalArgumentException("El email no es válido."));
+        mvc.perform(post("/api/users").header("Authorization", bearer(1, Role.ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("El email no es válido."));
+    }
+
+    @Test
+    void createAndUpdateUser_malformedOrMissingBodyIsJson400() throws Exception {
+        String admin = bearer(1, Role.ADMIN);
+        for (String body : new String[]{"{not json", "", "{\"role\":\"SUPERADMIN\"}"}) {
+            mvc.perform(post("/api/users").header("Authorization", admin)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400));
+            mvc.perform(put("/api/users/5").header("Authorization", admin)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400));
+        }
+        mvc.perform(post("/api/users").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("null"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/users/abc").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(userService);
+    }
+
+    @Test
+    void updateUser_authAndStatuses() throws Exception {
+        String body = "{\"name\":\"Ana\",\"email\":\"ana@example.com\",\"role\":\"ADMIN\",\"newPassword\":\"nueva123\"}";
+        mvc.perform(put("/api/users/5").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/users/5").header("Authorization", bearer(2, Role.CLIENT))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(userService);
+
+        String admin = bearer(1, Role.ADMIN);
+        User updated = new User("Ana", "ana@example.com", "super-secret-hash");
+        updated.setId(5L);
+        updated.setRole(Role.ADMIN);
+        when(userService.update(eq(5L), any(), eq(1L))).thenReturn(Optional.of(updated));
+        mvc.perform(put("/api/users/5").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(5))
+                .andExpect(jsonPath("$.role").value("ADMIN"))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("super-secret-hash"))));
+        org.mockito.Mockito.verify(userService).update(5L, new org.example.dto.UserUpdateRequest(
+                "Ana", "ana@example.com", Role.ADMIN, "nueva123"), 1L);
+
+        when(userService.update(eq(9L), any(), eq(1L))).thenReturn(Optional.empty());
+        mvc.perform(put("/api/users/9").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound()).andExpect(content().string(""));
+        when(userService.update(eq(6L), any(), eq(1L))).thenThrow(new IllegalStateException("No podés cambiar tu propio rol."));
+        mvc.perform(put("/api/users/6").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("No podés cambiar tu propio rol."));
+        when(userService.update(eq(7L), any(), eq(1L))).thenThrow(new IllegalArgumentException("El nombre es obligatorio."));
+        mvc.perform(put("/api/users/7").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("El nombre es obligatorio."));
     }
 
     @Test

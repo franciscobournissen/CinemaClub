@@ -40,6 +40,7 @@ class ErrorShapesTest {
 
     @MockBean AuthService authService;
     @MockBean UserRepository userRepository;
+    @MockBean UserService userService;
     @MockBean MovieService movieService;
     @MockBean CinemaFunctionService functionService;
     @MockBean TicketService ticketService;
@@ -50,6 +51,7 @@ class ErrorShapesTest {
         User u = new User("A", "a@example.com", "hash");
         u.setId(1L);
         u.setRole(Role.ADMIN);
+        when(userRepository.findById(1L)).thenReturn(java.util.Optional.of(u));
         return "Bearer " + jwt.generateToken(u);
     }
 
@@ -57,6 +59,7 @@ class ErrorShapesTest {
         User u = new User("C", "c@example.com", "hash");
         u.setId(2L);
         u.setRole(Role.CLIENT);
+        when(userRepository.findById(2L)).thenReturn(java.util.Optional.of(u));
         return "Bearer " + jwt.generateToken(u);
     }
 
