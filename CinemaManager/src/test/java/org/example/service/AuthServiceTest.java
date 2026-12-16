@@ -64,6 +64,13 @@ class AuthServiceTest {
     }
 
     @Test
+    void registerRejectsBlankPassword() {
+        assertEquals("La contraseña no puede estar en blanco.", assertThrows(IllegalArgumentException.class,
+                () -> service.register(new RegisterRequest("Ana", "ana@example.com", "       "))).getMessage());
+        verify(users, never()).save(any());
+    }
+
+    @Test
     void registerRejectsInvalidInput() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.register(new RegisterRequest("Ana", "ana@example.com", "123")));

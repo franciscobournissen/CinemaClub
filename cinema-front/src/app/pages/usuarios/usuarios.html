@@ -2,30 +2,120 @@
   <h1 class="page-title">👤 Usuarios</h1>
   <p class="page-subtitle">Personas registradas en Cine Astral.</p>
 
+  @if (message(); as msg) {
+    <p class="alert" [class.alert-success]="msg.type === 'success'" [class.alert-error]="msg.type === 'error'" role="status">
+      {{ msg.text }}
+    </p>
+  }
+
+  <div class="page-actions">
+    @if (!formOpen()) {
+      <button type="button" class="btn btn-primary btn-new" aria-controls="user-form-panel" aria-expanded="false" (click)="openForm()">Nuevo usuario</button>
+    }
+  </div>
+
+  @if (formOpen()) {
+  <div class="card" id="user-form-panel">
+    <h2 class="card-title">{{ editing() ? 'Editar usuario «' + editing()!.name + '»' : 'Nuevo usuario' }}</h2>
+    @if (formError(); as fe) {
+      <p class="alert alert-error form-error" role="alert">{{ fe }}</p>
+    }
+    <form class="user-form" autocomplete="off" (submit)="$event.preventDefault(); submit()">
+      <div class="field">
+        <label for="user-name">Nombre</label>
+        <input id="user-name" type="text" [attr.maxlength]="maxName" required [value]="name()" (input)="name.set($any($event.target).value)" />
+      </div>
+      <div class="field">
+        <label for="user-email">Email</label>
+        <input id="user-email" type="email" [attr.maxlength]="maxEmail" required [value]="email()" (input)="email.set($any($event.target).value)" />
+      </div>
+      <div class="field">
+        <label for="user-password">{{ editing() ? 'Nueva contraseña (dejar vacío para no cambiarla)' : 'Contraseña' }}</label>
+        <input id="user-password" [type]="showPassword() ? 'text' : 'password'" autocomplete="new-password"
+               [attr.minlength]="minPassword" [attr.maxlength]="maxPassword" [required]="!editing()"
+               [value]="password()" (input)="password.set($any($event.target).value)" />
+        <button type="button" class="btn btn-secondary btn-toggle-password" (click)="showPassword.set(!showPassword())">
+          {{ showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña' }}
+        </button>
+        <span class="hint">Entre {{ minPassword }} y {{ maxPassword }} caracteres. La contraseña no puede estar en blanco.</span>
+      </div>
+      <div class="field">
+        <label for="user-role">Rol</label>
+        <select id="user-role" [disabled]="isOwnAccount()" [value]="role()" (change)="onRoleChange($any($event.target).value)">
+          <option value="CLIENT" [selected]="role() === 'CLIENT'">Cliente</option>
+          <option value="ADMIN" [selected]="role() === 'ADMIN'">Administrador</option>
+        </select>
+        @if (isOwnAccount()) {
+          <span class="hint own-role-hint">No podés cambiar tu propio rol.</span>
+        }
+      </div>
+      @if (role() === 'ADMIN') {
+        <p class="field-wide alert admin-warning">Un administrador tiene acceso total al panel.</p>
+      }
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" [disabled]="!valid() || saving()">
+          {{ saving() ? 'Guardando…' : (editing() ? 'Guardar cambios' : 'Crear usuario') }}
+        </button>
+        <button type="button" class="btn btn-secondary btn-cancel-form" [disabled]="saving()" (click)="cancelForm()">Cancelar</button>
+      </div>
+    </form>
+  </div>
+  }
+
   <div class="card">
     @if (loading()) {
       <p class="empty-state">Cargando usuarios…</p>
+    } @else if (loadError()) {
+      <p class="alert alert-error">No pudimos cargar los usuarios.</p>
     } @else {
       <table class="users-table">
         <thead>
           <tr>
             <th>Nombre</th>
             <th>Email</th>
+            <th>Rol</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
           @for (u of users(); track u.id) {
-            <tr>
+            <tr class="user-row">
               <td>{{ u.name }}</td>
               <td>{{ u.email }}</td>
+              <td><span class="role-badge" [class.role-admin]="u.role === 'ADMIN'">{{ roleLabel(u.role) }}</span></td>
+              <td class="actions">
+                <button type="button" class="btn btn-secondary btn-edit" [disabled]="saving()" (click)="startEdit(u)">Editar</button>
+              </td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="2" class="empty-state">Todavía no hay usuarios cargados.</td>
+              <td colspan="4" class="empty-state">Todavía no hay usuarios.</td>
             </tr>
           }
         </tbody>
       </table>
     }
   </div>
+
+  @if (confirmOpen()) {
+    <div class="dialog-backdrop">
+      <div id="confirm-dialog" class="dialog" role="alertdialog" aria-modal="true"
+           aria-labelledby="confirm-title" aria-describedby="confirm-desc" (keydown)="onDialogKeydown($event)">
+        <h2 id="confirm-title" class="dialog-title">¡Atención!</h2>
+        <p id="confirm-desc" class="dialog-text">Está a punto de editar datos de {{ editing()?.role === 'ADMIN' ? 'un administrador' : 'clientes' }}. ¿Estás seguro?</p>
+        <ul class="dialog-changes">
+          @for (c of changes(); track c) {
+            <li>{{ c }}</li>
+          }
+          @if (grantsAdmin()) {
+            <li class="admin-grant">Le dará acceso total al panel de administración.</li>
+          }
+        </ul>
+        <div class="form-actions">
+          <button type="button" id="confirm-yes" class="btn btn-primary btn-confirm-yes" [disabled]="saving()" (click)="confirmEdit()">Sí, editar</button>
+          <button type="button" id="confirm-cancel" class="btn btn-secondary btn-confirm-no" [disabled]="saving()" (click)="cancelConfirm()">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  }
 </section>
