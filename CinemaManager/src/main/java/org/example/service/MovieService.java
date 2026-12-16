@@ -31,6 +31,9 @@ public class MovieService {
     private static final List<String> CLASSIFICATIONS = List.of("ATP", "+13", "+16", "+18");
 
     public Movie createMovie(Movie movie) {
+        if (movie == null) {
+            throw new IllegalArgumentException("El cuerpo de la solicitud es obligatorio.");
+        }
 
         if (movie.getTitle() == null || movie.getTitle().isBlank()) {
             throw new IllegalArgumentException("El título es obligatorio.");

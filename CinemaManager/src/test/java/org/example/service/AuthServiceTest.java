@@ -120,4 +120,39 @@ class AuthServiceTest {
                 () -> service.register(new RegisterRequest("Ana", "ana@example.com", "x".repeat(73))));
         verify(users, never()).save(any());
     }
+
+    @Test
+    void registerAndLoginNullRequestAre400() {
+        assertEquals("El cuerpo de la solicitud es obligatorio.",
+                assertThrows(IllegalArgumentException.class, () -> service.register(null)).getMessage());
+        assertEquals("El cuerpo de la solicitud es obligatorio.",
+                assertThrows(IllegalArgumentException.class, () -> service.login(null)).getMessage());
+    }
+
+    @Test
+    void registerRaceOnSaveBecomesConflict() {
+        when(users.existsByEmail("race@example.com")).thenReturn(false);
+        when(users.save(any(User.class))).thenThrow(new org.springframework.dao.DataIntegrityViolationException("dup"));
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.register(new RegisterRequest("Race", "race@example.com", "secreta1")));
+        assertEquals("Ya existe una cuenta con ese email.", ex.getMessage());
+    }
+
+    @Test
+    void loginUnknownEmailStillRunsOneBcryptMatch() {
+        PasswordEncoder spy = spy(new BCryptPasswordEncoder());
+        AuthService s = new AuthService(users, spy, jwt);
+        when(users.findByEmail("nadie@example.com")).thenReturn(Optional.empty());
+        BadCredentialsException ex = assertThrows(BadCredentialsException.class,
+                () -> s.login(new LoginRequest("nadie@example.com", "whatever1")));
+        assertEquals("Email o contraseña incorrectos.", ex.getMessage());
+        verify(spy, times(1)).matches(eq("whatever1"), startsWith("$2"));
+    }
+
+    @Test
+    void loginUnknownEmailWithNullPasswordIsStillBadCredentials() {
+        when(users.findByEmail("nadie@example.com")).thenReturn(Optional.empty());
+        assertThrows(BadCredentialsException.class,
+                () -> service.login(new LoginRequest("nadie@example.com", null)));
+    }
 }

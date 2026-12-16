@@ -142,4 +142,80 @@ describe('TicketsComponent occupied seats', () => {
     cmp.selectSeat(1, 1);
     expect(cmp.isSelected(1, 1)).toBe(true);
   });
+
+  it('applies only the latest request on A -> B -> A with out-of-order responses', () => {
+    const { cmp, seats } = setup();
+    cmp.selectFunction(1);
+    cmp.selectFunction(2);
+    cmp.selectFunction(1);
+    // la segunda petición de A responde primero; las viejas llegan tarde
+    seats.get(1)![1].next([{ rowNumber: 2, colNumber: 2 }]);
+    seats.get(2)![0].next([{ rowNumber: 3, colNumber: 3 }]);
+    seats.get(1)![0].next([{ rowNumber: 1, colNumber: 1 }]);
+    expect(cmp.isOccupied(2, 2)).toBe(true);
+    expect(cmp.isOccupied(1, 1)).toBe(false);
+    expect(cmp.isOccupied(3, 3)).toBe(false);
+  });
+
+  it('ignores an older A response arriving after the newer A one', () => {
+    const { cmp, seats } = setup();
+    cmp.selectFunction(1);
+    cmp.selectFunction(2);
+    cmp.selectFunction(1);
+    seats.get(1)![0].next([{ rowNumber: 1, colNumber: 1 }]);
+    expect(cmp.isOccupied(1, 1)).toBe(false);
+  });
+
+  it('confirmPurchase is a no-op while a purchase is in flight', () => {
+    const { cmp, seats, buyTicket } = setup();
+    cmp.selectFunction(1);
+    seats.get(1)![0].next([]);
+    cmp.selectSeat(1, 1);
+    buyTicket.mockReturnValue(new Subject());
+    cmp.confirmPurchase();
+    cmp.confirmPurchase();
+    expect(cmp.buying()).toBe(true);
+    expect(buyTicket).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops reacting to query params after destroy', () => {
+    const params = new Subject<ReturnType<typeof convertToParamMap>>();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: NOW, useValue: () => new Date(NOW_ISO) },
+        { provide: ActivatedRoute, useValue: { queryParamMap: params } },
+        { provide: FunctionService, useValue: { getAllFunctions: () => of([fn(1)]), getOccupiedSeats: () => new Subject() } },
+        { provide: AuthService, useValue: { user: () => null } },
+        { provide: TicketService, useValue: { getTicketsByUser: () => of([]), buyTicket: vi.fn() } }
+      ]
+    });
+    const fixture = TestBed.createComponent(TicketsComponent);
+    fixture.detectChanges();
+    expect(params.observed).toBe(true);
+    fixture.destroy();
+    expect(params.observed).toBe(false);
+  });
+});
+
+describe('TicketsComponent DOM', () => {
+  const buttons = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLButtonElement>('button.seat'));
+
+  it('renders one button per seat and disables backend-occupied ones', () => {
+    const { cmp, fixture, seats } = setup();
+    cmp.selectFunction(1);
+    seats.get(1)![0].next([{ rowNumber: 1, colNumber: 2 }]);
+    fixture.detectChanges();
+    const b = buttons(fixture.nativeElement);
+    expect(b).toHaveLength(9);
+    expect(b.filter(x => x.disabled).map(x => x.textContent!.trim())).toEqual(['1-2']);
+  });
+
+  it('renders the "ya comenzó" notice for a past functionId', () => {
+    const { fixture } = setup({ list: () => [pastFn(1), fn(2)], functionId: '1' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.alert-error').textContent)
+      .toContain('Esa función ya comenzó o no está disponible. Elegí otra.');
+    expect(buttons(fixture.nativeElement)).toHaveLength(0);
+  });
 });

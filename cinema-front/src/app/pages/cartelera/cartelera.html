@@ -32,7 +32,7 @@
             <li class="function-row">
               <span class="function-time">{{ func.startTime | date:'short' }}</span>
               <span class="function-room">{{ func.room.name | roomLabel }}</span>
-              <span class="function-price">${{ func.price }}</span>
+              <span class="function-price">{{ func.price | price }}</span>
               <a class="btn btn-secondary" routerLink="/tickets" [queryParams]="{ functionId: func.id }">
                 Comprar entrada
               </a>

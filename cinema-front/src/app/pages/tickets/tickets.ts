@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -32,6 +33,8 @@ export class TicketsComponent implements OnInit {
   private auth = inject(AuthService);
   private ticketService = inject(TicketService);
   private now = inject(NOW);
+  private destroyRef = inject(DestroyRef);
+  private seatsRequestSeq = 0;
   private requestedId: number | null = null;
   private functionsLoaded = false;
 
@@ -74,7 +77,7 @@ export class TicketsComponent implements OnInit {
       this.loadMyTickets(user.userId);
     }
 
-    this.route.queryParamMap.subscribe(params => {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const fid = params.get('functionId');
       this.requestedId = fid ? Number(fid) : null;
       if (this.functionsLoaded) {
@@ -114,20 +117,23 @@ export class TicketsComponent implements OnInit {
     this.occupiedSeats.set(new Set());
     this.message.set(null);
     this.occupiedSeatsError.set(false);
+    this.seatsRequestSeq++; // invalida cualquier respuesta en vuelo
     if (id !== null) {
       this.loadOccupiedSeats(id);
     }
   }
 
   private loadOccupiedSeats(functionId: number) {
+    const token = ++this.seatsRequestSeq;
+    const isLatest = () => token === this.seatsRequestSeq && this.selectedFunctionId() === functionId;
     this.functionService.getOccupiedSeats(functionId).subscribe({
       next: (seats) => {
-        if (this.selectedFunctionId() !== functionId) return; // respuesta vieja
+        if (!isLatest()) return; // respuesta vieja
         this.occupiedSeatsError.set(false);
         this.occupiedSeats.set(new Set(seats.map(s => this.seatKey(s.rowNumber, s.colNumber))));
       },
       error: (err) => {
-        if (this.selectedFunctionId() !== functionId) return;
+        if (!isLatest()) return;
         console.error('Error trayendo asientos ocupados:', err);
         this.occupiedSeatsError.set(true);
       }
@@ -170,6 +176,7 @@ export class TicketsComponent implements OnInit {
   }
 
   confirmPurchase() {
+    if (this.buying()) return;
     const functionId = this.selectedFunctionId();
     const userId = this.auth.user()?.userId ?? null;
     const seat = this.selectedSeat();

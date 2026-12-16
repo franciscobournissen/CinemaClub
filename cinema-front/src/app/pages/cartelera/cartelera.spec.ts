@@ -10,7 +10,7 @@ import { NOW } from '../../utils/function-time';
 const room = { id: 1, name: 'A', totalRows: 3, totalCols: 3 };
 const movie = { id: 1, title: 'Dune' } as never;
 const other = { id: 2, title: 'Otra' } as never;
-const fn = (id: number, m: unknown, startTime: string) => ({ id, room, movie: m, startTime, price: 10 });
+const fn = (id: number, m: unknown, startTime: string) => ({ id, room, movie: m, startTime, price: 3500 });
 
 function setup(functions: unknown[]) {
   TestBed.configureTestingModule({
@@ -44,5 +44,12 @@ describe('CarteleraComponent', () => {
     fixture.detectChanges();
     expect(cmp.movieFunctions()).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('No hay funciones próximas para esta película todavía.');
+  });
+
+  it('renders the price with the es-AR format', () => {
+    const { cmp, fixture } = setup([fn(3, movie, '2030-01-01T10:00:01')]);
+    cmp.loadFunctionsForMovie(movie);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.function-price').textContent.trim()).toBe('$3.500');
   });
 });

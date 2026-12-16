@@ -35,12 +35,7 @@ public class CinemaFunctionController {
     public ResponseEntity<?> createFunction(@PathVariable Long movieId,
                                             @PathVariable Long roomId,
                                             @RequestBody CinemaFunction functionDetails) {
-        try {
-            CinemaFunction savedFunction = service.createFunction(movieId, roomId, functionDetails);
-            return ResponseEntity.ok(savedFunction);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(service.createFunction(movieId, roomId, functionDetails));
     }
 
     @PostMapping("/check")
