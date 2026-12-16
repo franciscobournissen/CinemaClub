@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of } from 'rxjs';
 
@@ -8,11 +8,16 @@ import { FunctionService } from '../../services/function.service';
 import { AuthService } from '../../services/auth.service';
 import { TicketService } from '../../services/ticket.service';
 import { OccupiedSeat } from '../../models/ticket.model';
+import { NOW } from '../../utils/function-time';
 
 const room = { id: 1, name: 'A', totalRows: 3, totalCols: 3 };
 const fn = (id: number) => ({ id, room, movie: { title: 'M' }, startTime: '2030-01-01T10:00:00' });
 
-function setup() {
+const NOW_ISO = '2030-01-01T09:00:00';
+const pastFn = (id: number) => ({ ...fn(id), startTime: '2029-12-31T20:00:00' });
+
+function setup(opts: { list?: () => unknown[]; functionId?: string } = {}) {
+  const list = opts.list ?? (() => [fn(1), fn(2)]);
   const seats = new Map<number, Subject<OccupiedSeat[]>[]>();
   const getOccupiedSeats = vi.fn((id: number) => {
     const s = new Subject<OccupiedSeat[]>();
@@ -23,14 +28,18 @@ function setup() {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: FunctionService, useValue: { getAllFunctions: () => of([fn(1), fn(2)]), getOccupiedSeats } },
+      { provide: NOW, useValue: () => new Date(NOW_ISO) },
+      ...(opts.functionId
+        ? [{ provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({ functionId: opts.functionId })) } }]
+        : []),
+      { provide: FunctionService, useValue: { getAllFunctions: () => of(list()), getOccupiedSeats } },
       { provide: AuthService, useValue: { user: () => ({ userId: 9, name: 'Ana' }) } },
       { provide: TicketService, useValue: { getTicketsByUser: () => of([]), buyTicket } }
     ]
   });
   const fixture = TestBed.createComponent(TicketsComponent);
   fixture.detectChanges();
-  return { cmp: fixture.componentInstance, seats, getOccupiedSeats, buyTicket };
+  return { cmp: fixture.componentInstance, fixture, seats, getOccupiedSeats, buyTicket };
 }
 
 describe('TicketsComponent occupied seats', () => {
@@ -71,6 +80,45 @@ describe('TicketsComponent occupied seats', () => {
     expect(cmp.message()).toEqual({ type: 'error', text });
     seats.get(1)![1].next([{ rowNumber: 2, colNumber: 2 }]);
     expect(cmp.isOccupied(2, 2)).toBe(true);
+  });
+
+  it('lists only upcoming functions', () => {
+    const { cmp } = setup({ list: () => [pastFn(1), fn(2), { ...fn(3), startTime: NOW_ISO }] });
+    expect(cmp.functions().map(f => f.id)).toEqual([2]);
+  });
+
+  it('preselects an upcoming functionId without notice', () => {
+    const { cmp } = setup({ functionId: '2' });
+    expect(cmp.selectedFunctionId()).toBe(2);
+    expect(cmp.unavailableNotice()).toBe(false);
+  });
+
+  it('does not preselect a past functionId and shows a notice', () => {
+    const { cmp, fixture, getOccupiedSeats } = setup({ list: () => [pastFn(1), fn(2)], functionId: '1' });
+    fixture.detectChanges();
+    expect(cmp.selectedFunctionId()).toBeNull();
+    expect(cmp.unavailableNotice()).toBe(true);
+    expect(getOccupiedSeats).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Esa función ya comenzó o no está disponible. Elegí otra.');
+  });
+
+  it('handles a "ya comenzó" 409: shows the message and drops the function', () => {
+    let current = [fn(1), fn(2)];
+    const { cmp, seats, getOccupiedSeats, buyTicket } = setup({ list: () => current });
+    cmp.selectFunction(1);
+    seats.get(1)![0].next([]);
+    cmp.selectSeat(1, 1);
+    const text = 'La función de «M» ya comenzó (01/01 10:00); no se pueden comprar entradas.';
+    const err$ = new Subject<never>();
+    buyTicket.mockReturnValue(err$);
+    current = [fn(2)];
+    cmp.confirmPurchase();
+    err$.error(new HttpErrorResponse({ status: 409, error: { error: text, status: 409, timestamp: 't' } }));
+    expect(cmp.message()).toEqual({ type: 'error', text });
+    expect(cmp.functions().map(f => f.id)).toEqual([2]);
+    expect(cmp.selectedFunctionId()).toBeNull();
+    expect(cmp.selectedSeat()).toBeNull();
+    expect(getOccupiedSeats).toHaveBeenCalledTimes(1);
   });
 
   it('shows the backend message on 400', () => {

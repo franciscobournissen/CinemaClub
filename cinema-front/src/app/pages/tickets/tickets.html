@@ -16,6 +16,10 @@
         </select>
       </div>
 
+      @if (unavailableNotice()) {
+        <p class="alert alert-error">Esa función ya comenzó o no está disponible. Elegí otra.</p>
+      }
+
       @if (message(); as msg) {
         <p class="alert" [class.alert-success]="msg.type === 'success'" [class.alert-error]="msg.type === 'error'">
           {{ msg.text }}
