@@ -27,4 +27,8 @@ public interface CinemaFunctionRepository extends JpaRepository<CinemaFunction, 
     List<CinemaFunction> findOverlapCandidates(@Param("roomId") Long roomId,
                                                @Param("earliestStart") LocalDateTime earliestStart,
                                                @Param("newEnd") LocalDateTime newEnd);
+
+    /** Next 8 functions after {@code now}, with movie and room fetched in the same query. */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"movie", "room"})
+    List<CinemaFunction> findTop8ByStartTimeAfterOrderByStartTimeAsc(LocalDateTime now);
 }
