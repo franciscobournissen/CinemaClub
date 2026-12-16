@@ -74,7 +74,7 @@ class CinemaFunctionServiceTest {
         Movie dune = movie(1, "Dune", 120);
         CinemaRoom a = room(1, "Sala A");
         stubMovieRoom(dune, a);
-        when(functionRepository.findByRoomId(1L)).thenReturn(List.of());
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of());
         FunctionCheckResponse r = service.checkFunction(new FunctionCheckRequest(1L, 1L, base, 100));
         assertTrue(r.errors().isEmpty());
         assertEquals(base.plusMinutes(120), r.endTime());
@@ -99,7 +99,7 @@ class CinemaFunctionServiceTest {
         CinemaRoom a = room(1, "Sala A");
         stubMovieRoom(dune, a);
         LocalDateTime past = LocalDateTime.now().minusDays(1);
-        when(functionRepository.findByRoomId(1L)).thenReturn(List.of(existing(dune, a, past)));
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(existing(dune, a, past)));
         FunctionCheckResponse r = service.checkFunction(new FunctionCheckRequest(1L, 1L, past, 0));
         assertTrue(r.errors().contains("La función debe empezar en el futuro."));
         assertTrue(r.errors().contains("El precio debe ser mayor a 0."));
@@ -123,7 +123,7 @@ class CinemaFunctionServiceTest {
         CinemaRoom a = room(1, "Sala A - IMAX");
         stubMovieRoom(dune, a);
         // existing 18:00 + 135 + 15 = 20:30
-        when(functionRepository.findByRoomId(1L)).thenReturn(List.of(existing(gl, a, base)));
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(existing(gl, a, base)));
         FunctionCheckResponse r = service.checkFunction(new FunctionCheckRequest(1L, 1L, base.plusMinutes(60), 100));
         assertEquals(List.of("La sala «Sala A - IMAX» está ocupada por «Gladiator II» de 18:00 a 20:30 (incluye 15 min de limpieza)."),
                 r.errors());
@@ -135,7 +135,7 @@ class CinemaFunctionServiceTest {
         Movie dune = movie(1, "Dune", 120);
         CinemaRoom a = room(1, "Sala A");
         stubMovieRoom(dune, a);
-        when(functionRepository.findByRoomId(1L)).thenReturn(List.of(existing(gl, a, base)));
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(existing(gl, a, base)));
         LocalDateTime free = base.plusMinutes(135 + CinemaFunctionService.CLEANING_BUFFER_MIN);
         assertTrue(service.checkFunction(new FunctionCheckRequest(1L, 1L, free, 100)).errors().isEmpty());
         assertEquals(1, service.checkFunction(new FunctionCheckRequest(1L, 1L, free.minusMinutes(1), 100)).errors().size());
@@ -147,7 +147,7 @@ class CinemaFunctionServiceTest {
         Movie dune = movie(1, "Dune", 120);
         CinemaRoom a = room(1, "Sala A");
         stubMovieRoom(dune, a);
-        when(functionRepository.findByRoomId(1L)).thenReturn(List.of(existing(gl, a, base)));
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(existing(gl, a, base)));
         // new ends (incl buffer) exactly at existing start -> ok
         LocalDateTime ok = base.minusMinutes(120 + 15);
         assertTrue(service.checkFunction(new FunctionCheckRequest(1L, 1L, ok, 100)).errors().isEmpty());
@@ -160,9 +160,45 @@ class CinemaFunctionServiceTest {
         CinemaRoom a = room(1, "Sala A");
         CinemaRoom b = room(2, "Sala B");
         stubMovieRoom(dune, b);
-        when(functionRepository.findByRoomId(2L)).thenReturn(List.of());
+        when(functionRepository.findOverlapCandidates(eq(2L), any(), any())).thenReturn(List.of());
         assertTrue(service.checkFunction(new FunctionCheckRequest(1L, 2L, base, 100)).errors().isEmpty());
-        verify(functionRepository, never()).findByRoomId(1L);
+        verify(functionRepository, never()).findOverlapCandidates(eq(1L), any(), any());
+    }
+
+    @Test
+    void queriesRepositoryWithBoundedWindow() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        stubMovieRoom(dune, a);
+        when(movieRepository.findMaxLengthMin()).thenReturn(180);
+        when(functionRepository.findOverlapCandidates(any(), any(), any())).thenReturn(List.of());
+        service.checkFunction(new FunctionCheckRequest(1L, 1L, base, 100));
+        verify(functionRepository).findOverlapCandidates(1L,
+                base.minusMinutes(180 + CinemaFunctionService.CLEANING_BUFFER_MIN),
+                base.plusMinutes(120 + CinemaFunctionService.CLEANING_BUFFER_MIN));
+    }
+
+    @Test
+    void longMovieStartedHoursEarlierWithinMaxLengthStillConflicts() {
+        Movie epic = movie(3, "Epic", 180);
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        stubMovieRoom(dune, a);
+        when(movieRepository.findMaxLengthMin()).thenReturn(180);
+        LocalDateTime earlier = base.minusMinutes(170); // ends base+25
+        LocalDateTime earliest = base.minusMinutes(195);
+        assertTrue(earlier.isAfter(earliest));
+        when(functionRepository.findOverlapCandidates(1L, earliest, base.plusMinutes(135)))
+                .thenReturn(List.of(existing(epic, a, earlier)));
+        FunctionCheckResponse r = service.checkFunction(new FunctionCheckRequest(1L, 1L, base, 100));
+        assertEquals(1, r.errors().size());
+        assertTrue(r.errors().get(0).contains("«Epic»"));
+    }
+
+    @Test
+    void windowHelperIsStartMinusMaxLengthAndBuffer() {
+        assertEquals(base.minusMinutes(195), CinemaFunctionService.earliestCandidateStart(base, 180));
+        assertEquals(base.minusMinutes(15), CinemaFunctionService.earliestCandidateStart(base, 0));
     }
 
     @Test
@@ -170,7 +206,7 @@ class CinemaFunctionServiceTest {
         Movie dune = movie(1, "Dune", 120);
         CinemaRoom a = room(1, "Sala A");
         stubMovieRoom(dune, a);
-        when(functionRepository.findByRoomId(1L)).thenReturn(List.of());
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of());
         when(functionRepository.save(any())).thenAnswer(i -> i.getArgument(0));
         CinemaFunction saved = service.createFunction(1L, 1L, new CinemaFunction(null, null, base, 100));
         assertSame(dune, saved.getMovie());
@@ -182,7 +218,7 @@ class CinemaFunctionServiceTest {
         Movie dune = movie(1, "Dune", 120);
         CinemaRoom a = room(1, "Sala A");
         stubMovieRoom(dune, a);
-        when(functionRepository.findByRoomId(1L)).thenReturn(List.of(existing(dune, a, base)));
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(existing(dune, a, base)));
         ISE(() -> service.createFunction(1L, 1L, new CinemaFunction(null, null, base, 100)));
         verify(functionRepository, never()).save(any());
     }
@@ -197,7 +233,7 @@ class CinemaFunctionServiceTest {
         Movie dune = movie(1, "Dune", 120);
         CinemaRoom a = room(1, "Sala A");
         stubMovieRoom(dune, a);
-        lenient().when(functionRepository.findByRoomId(1L)).thenReturn(List.of());
+        lenient().when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of());
         assertEquals("El precio debe ser mayor a 0.", assertThrows(IllegalArgumentException.class,
                 () -> service.createFunction(1L, 1L, new CinemaFunction(null, null, base, 0))).getMessage());
         assertEquals("La función debe empezar en el futuro.", assertThrows(IllegalArgumentException.class,
