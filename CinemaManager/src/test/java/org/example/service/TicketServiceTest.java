@@ -9,7 +9,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
-import java.time.LocalDateTime;
+import java.time.*;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,12 +27,14 @@ class TicketServiceTest {
     TicketService service;
     User user = new User("Ana", "ana@example.com", "h");
     CinemaFunction function;
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 20, 19, 0);
+    final Clock clock = Clock.fixed(NOW.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
 
     @BeforeEach
     void setUp() {
-        service = new TicketService(ticketRepository, userRepository, functionRepository, roomRepository);
+        service = new TicketService(ticketRepository, userRepository, functionRepository, roomRepository, clock);
         CinemaRoom room = new CinemaRoom("Sala A", 10, 8);
-        function = new CinemaFunction(null, room, LocalDateTime.now(), 100);
+        function = new CinemaFunction(new Movie("Dune", 166, "SciFi", "+13"), room, NOW.plusHours(1), 100);
     }
 
     private void lookupsOk() {
@@ -97,5 +99,52 @@ class TicketServiceTest {
         when(ticketRepository.saveAndFlush(any(Ticket.class))).thenAnswer(i -> i.getArgument(0));
         assertEquals(10, service.buyTicket(1L, 2L, 10, 8).getRowNumber());
         assertEquals(1, service.buyTicket(1L, 2L, 1, 1).getColNumber());
+    }
+
+    private void startAt(LocalDateTime start) {
+        function.setStartTime(start);
+        when(functionRepository.findById(2L)).thenReturn(Optional.of(function));
+    }
+
+    @Test
+    void startedFunctionIsBlocked() {
+        startAt(NOW.minusHours(1));
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> service.buyTicket(1L, 2L, 3, 4));
+        assertEquals("La función de «Dune» ya comenzó (20/12 18:00); no se pueden comprar entradas.", ex.getMessage());
+        verify(ticketRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void exactlyAtStartTimeIsBlocked() {
+        startAt(NOW);
+        function.setStartTime(NOW);
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> service.buyTicket(1L, 2L, 3, 4));
+        assertEquals("La función de «Dune» ya comenzó (20/12 19:00); no se pueden comprar entradas.", ex.getMessage());
+        verify(ticketRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void oneMinuteBeforeStartIsAllowed() {
+        lookupsOk();
+        function.setStartTime(NOW.plusMinutes(1));
+        when(ticketRepository.saveAndFlush(any(Ticket.class))).thenAnswer(i -> i.getArgument(0));
+        assertEquals(3, service.buyTicket(1L, 2L, 3, 4).getRowNumber());
+    }
+
+    @Test
+    void farPastFunctionIsBlocked() {
+        startAt(LocalDateTime.of(2020, 1, 5, 9, 5));
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> service.buyTicket(1L, 2L, 3, 4));
+        assertEquals("La función de «Dune» ya comenzó (05/01 09:05); no se pueden comprar entradas.", ex.getMessage());
+        verify(ticketRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void startedMessageWinsOverOccupiedSeat() {
+        startAt(NOW.minusHours(2));
+        lenient().when(ticketRepository.existsByFunctionIdAndRowNumberAndColNumber(2L, 3, 4)).thenReturn(true);
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> service.buyTicket(1L, 2L, 3, 4));
+        assertTrue(ex.getMessage().startsWith("La función de «Dune» ya comenzó (20/12 17:00)"));
+        verify(ticketRepository, never()).saveAndFlush(any());
     }
 }
