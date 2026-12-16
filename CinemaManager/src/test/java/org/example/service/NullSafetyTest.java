@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
@@ -22,6 +23,7 @@ class NullSafetyTest {
     @Mock CinemaFunctionRepository functionRepository;
     @Mock TicketRepository ticketRepository;
     @Mock MovieRepository movieRepository;
+    @Spy java.time.Clock clock = java.time.Clock.systemDefaultZone();
     @InjectMocks RoomService roomService;
     @InjectMocks MovieService movieService;
     @InjectMocks CinemaFunctionService functionService;

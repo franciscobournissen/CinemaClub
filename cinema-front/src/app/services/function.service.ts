@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { CinemaFunction } from '../models/cinema-function.model';
-import { FunctionCheckRequest, FunctionCheckResponse, NewFunction } from '../models/function-check.model';
+import { FunctionCheckRequest, FunctionCheckResponse, FunctionUpdateRequest, NewFunction } from '../models/function-check.model';
 import { OccupiedSeat } from '../models/ticket.model';
 
 @Injectable({
@@ -28,6 +28,10 @@ export class FunctionService {
 
   createFunction(movieId: number, roomId: number, body: NewFunction): Observable<CinemaFunction> {
     return this.http.post<CinemaFunction>(`${this.apiUrl}/movie/${movieId}/room/${roomId}`, body);
+  }
+
+  updateFunction(id: number, req: FunctionUpdateRequest): Observable<CinemaFunction> {
+    return this.http.put<CinemaFunction>(`${this.apiUrl}/${id}`, req);
   }
 
   deleteFunction(id: number): Observable<CinemaFunction> {

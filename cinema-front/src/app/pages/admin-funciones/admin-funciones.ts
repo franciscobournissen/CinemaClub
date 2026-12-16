@@ -10,6 +10,7 @@ import { Movie } from '../../models/movie.model';
 import { FunctionCheckResponse } from '../../models/function-check.model';
 import { extractErrorMessage } from '../../models/api-error.model';
 import { formatPrice } from '../../utils/price';
+import { NOW, isUpcoming } from '../../utils/function-time';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 
 function pad(n: number) {
@@ -35,6 +36,7 @@ export class AdminFuncionesComponent implements OnInit {
   private roomService = inject(RoomService);
 
   private injector = inject(Injector);
+  private now = inject(NOW);
 
   private focusField(id: string) {
     afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
@@ -62,6 +64,9 @@ export class AdminFuncionesComponent implements OnInit {
   reviewError = signal<string | null>(null);
   message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  /** Función en edición; null = flujo de creación. */
+  editing = signal<CinemaFunction | null>(null);
+
   confirmingId = signal<number | null>(null);
   deletingId = signal<number | null>(null);
 
@@ -78,9 +83,32 @@ export class AdminFuncionesComponent implements OnInit {
       && p !== null && Number.isFinite(p) && p > 0;
   });
 
+  ticketsSold = computed(() => this.check()?.ticketsSold ?? 0);
+
+  /** Before/after de cada campo (solo útil al editar). */
+  diff = computed(() => {
+    const f = this.editing();
+    if (!f) return [];
+    return [
+      { key: 'movie', label: 'Película', before: f.movie.title, after: this.selectedMovie()?.title ?? '', changed: f.movie.id !== this.movieId() },
+      { key: 'room', label: 'Sala', before: f.room.name, after: this.selectedRoom()?.name ?? '', changed: f.room.id !== this.roomId() },
+      { key: 'start', label: 'Inicio', before: this.formatDate(f.startTime), after: this.formatDate(this.startTime()),
+        changed: toLocalInput(new Date(f.startTime)) !== this.startTime().slice(0, 16) },
+      { key: 'price', label: 'Precio', before: this.formatPrice(f.price), after: this.formatPrice(this.price() ?? 0), changed: f.price !== this.price() }
+    ];
+  });
+
+  hasChanges = computed(() => this.diff().some(d => d.changed));
+  priceChanged = computed(() => this.diff().some(d => d.key === 'price' && d.changed));
+
   canPublish = computed(() =>
     this.step() === 'review' && !!this.check() && this.check()!.errors.length === 0
+    && (!this.editing() || this.hasChanges())
     && this.confirmed() && !this.publishing());
+
+  isUpcoming(f: CinemaFunction) {
+    return isUpcoming(f.startTime, this.now());
+  }
 
   ngOnInit() {
     this.loadFunctions();
@@ -146,11 +174,13 @@ export class AdminFuncionesComponent implements OnInit {
     this.checking.set(true);
     this.message.set(null);
     this.invalidate();
+    const editingId = this.editing()?.id;
     this.functionService.checkFunction({
       movieId: this.movieId() as number,
       roomId: this.roomId() as number,
       startTime: this.isoStart(),
-      price: this.price() as number
+      price: this.price() as number,
+      ...(editingId !== undefined ? { functionId: editingId } : {})
     }).subscribe({
       next: (res) => {
         this.check.set(res);
@@ -165,6 +195,8 @@ export class AdminFuncionesComponent implements OnInit {
   }
 
   openForm() {
+    if (this.publishing() || this.checking()) return;
+    this.resetForm();
     this.formOpen.set(true);
     this.focusField('fn-movie');
   }
@@ -175,7 +207,21 @@ export class AdminFuncionesComponent implements OnInit {
     this.formOpen.set(false);
   }
 
+  startEdit(f: CinemaFunction) {
+    if (this.publishing() || this.checking() || !this.isUpcoming(f)) return;
+    this.resetForm();
+    this.message.set(null);
+    this.editing.set(f);
+    this.movieId.set(f.movie.id);
+    this.roomId.set(f.room.id);
+    this.startTime.set(toLocalInput(new Date(f.startTime)));
+    this.price.set(f.price);
+    this.formOpen.set(true);
+    this.focusField('fn-movie');
+  }
+
   private resetForm() {
+    this.editing.set(null);
     this.movieId.set(null);
     this.roomId.set(null);
     this.startTime.set('');
@@ -194,6 +240,33 @@ export class AdminFuncionesComponent implements OnInit {
     if (!this.canPublish()) return;
     this.publishing.set(true);
     this.reviewError.set(null);
+    const editingId = this.editing()?.id;
+    if (editingId !== undefined) {
+      this.functionService.updateFunction(editingId, {
+        movieId: this.movieId() as number,
+        roomId: this.roomId() as number,
+        startTime: this.isoStart(),
+        price: this.price() as number
+      }).subscribe({
+        next: () => {
+          this.publishing.set(false);
+          this.resetForm();
+          this.formOpen.set(false);
+          this.message.set({ type: 'success', text: 'Función actualizada.' });
+          this.loadFunctions();
+        },
+        error: (err) => {
+          this.publishing.set(false);
+          if (err?.status === 404) {
+            this.reviewError.set('La función ya no existe.');
+            this.loadFunctions();
+          } else {
+            this.reviewError.set(extractErrorMessage(err, 'No pudimos guardar los cambios. Intentá de nuevo.'));
+          }
+        }
+      });
+      return;
+    }
     this.functionService.createFunction(this.movieId() as number, this.roomId() as number, {
       startTime: this.isoStart(),
       price: this.price() as number

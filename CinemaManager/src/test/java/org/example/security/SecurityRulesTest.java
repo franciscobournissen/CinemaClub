@@ -340,4 +340,58 @@ class SecurityRulesTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("tiene 3 funciones programadas"));
     }
+
+    @Test
+    void updateFunction_adminOnlyWith200_404_409_400() throws Exception {
+        String body = "{\"movieId\":1,\"roomId\":1,\"startTime\":\"2030-01-01T20:00:00\",\"price\":150}";
+        String admin = bearer(1, Role.ADMIN);
+        mvc.perform(put("/api/functions/1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/functions/1").header("Authorization", bearer(2, Role.CLIENT))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(functionService);
+
+        org.example.model.CinemaFunction f = new org.example.model.CinemaFunction(
+                new Movie("Dune", 120, "d", "ATP"), new org.example.model.CinemaRoom("Sala 1", 5, 5),
+                java.time.LocalDateTime.parse("2030-01-01T20:00:00"), 150);
+        when(functionService.updateFunction(eq(1L), any())).thenReturn(Optional.of(f));
+        mvc.perform(put("/api/functions/1").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(150));
+        when(functionService.updateFunction(eq(9L), any())).thenReturn(Optional.empty());
+        mvc.perform(put("/api/functions/9").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound()).andExpect(content().string(""));
+        when(functionService.updateFunction(eq(2L), any())).thenThrow(new IllegalStateException("ya comenzó"));
+        mvc.perform(put("/api/functions/2").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("ya comenzó"))
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.timestamp").exists());
+        when(functionService.updateFunction(eq(3L), any())).thenThrow(new IllegalArgumentException("El precio debe ser mayor a 0."));
+        mvc.perform(put("/api/functions/3").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("El precio debe ser mayor a 0."));
+    }
+
+    @Test
+    void checkFunction_bodyWithAndWithoutFunctionIdDeserializesAndReturnsTicketsSold() throws Exception {
+        String admin = bearer(1, Role.ADMIN);
+        when(functionService.checkFunction(any())).thenReturn(new org.example.dto.FunctionCheckResponse(
+                java.time.LocalDateTime.parse("2030-01-01T22:00:00"), List.of(), 3));
+        mvc.perform(post("/api/functions/check").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"movieId\":1,\"roomId\":1,\"startTime\":\"2030-01-01T20:00:00\",\"price\":100,\"functionId\":5}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ticketsSold").value(3));
+        org.mockito.Mockito.verify(functionService).checkFunction(new org.example.dto.FunctionCheckRequest(
+                1L, 1L, java.time.LocalDateTime.parse("2030-01-01T20:00:00"), 100, 5L));
+        mvc.perform(post("/api/functions/check").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"movieId\":1,\"roomId\":1,\"startTime\":\"2030-01-01T20:00:00\",\"price\":100}"))
+                .andExpect(status().isOk());
+        org.mockito.Mockito.verify(functionService).checkFunction(new org.example.dto.FunctionCheckRequest(
+                1L, 1L, java.time.LocalDateTime.parse("2030-01-01T20:00:00"), 100));
+    }
 }

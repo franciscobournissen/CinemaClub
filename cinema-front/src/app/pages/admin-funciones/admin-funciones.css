@@ -97,3 +97,12 @@
   gap: var(--space-sm);
   justify-content: flex-end;
 }
+
+.diff-before {
+  color: var(--text-muted, #8a8a8a);
+  text-decoration: line-through;
+}
+
+.diff dd.changed {
+  font-weight: 600;
+}

@@ -11,7 +11,9 @@ import org.springframework.stereotype.Service;
 
 import org.example.dto.FunctionCheckRequest;
 import org.example.dto.FunctionCheckResponse;
+import org.example.dto.FunctionUpdateRequest;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -31,11 +33,14 @@ public class CinemaFunctionService {
     private final MovieRepository movieRepository;
     private final CinemaRoomRepository roomRepository;
     private final TicketRepository ticketRepository;
+    private final Clock clock;
 
     public CinemaFunctionService(CinemaFunctionRepository functionRepository,
                                  MovieRepository movieRepository,
                                  CinemaRoomRepository roomRepository,
-                                 TicketRepository ticketRepository) {
+                                 TicketRepository ticketRepository,
+                                 Clock clock) {
+        this.clock = clock;
         this.ticketRepository = ticketRepository;
         this.functionRepository = functionRepository;
         this.movieRepository = movieRepository;
@@ -97,13 +102,13 @@ public class CinemaFunctionService {
     }
 
     /** Single source of truth for both the dry-run check and the real create. */
-    private Validation validate(Movie movie, CinemaRoom room, LocalDateTime start, int price) {
+    private Validation validate(Movie movie, CinemaRoom room, LocalDateTime start, int price, Long excludeFunctionId) {
         List<String> invalid = new ArrayList<>();
         List<String> conflicts = new ArrayList<>();
 
         if (start == null) {
             invalid.add("La fecha y hora de inicio es obligatoria.");
-        } else if (!start.isAfter(LocalDateTime.now())) {
+        } else if (!start.isAfter(LocalDateTime.now(clock))) {
             invalid.add("La función debe empezar en el futuro.");
         }
         if (price <= 0) {
@@ -113,6 +118,9 @@ public class CinemaFunctionService {
             LocalDateTime newEnd = start.plusMinutes(movie.getLengthMin() + CLEANING_BUFFER_MIN);
             LocalDateTime earliestStart = earliestCandidateStart(start, movieRepository.findMaxLengthMin());
             for (CinemaFunction other : functionRepository.findOverlapCandidates(room.getId(), earliestStart, newEnd)) {
+                if (excludeFunctionId != null && excludeFunctionId.equals(other.getId())) {
+                    continue;
+                }
                 LocalDateTime otherStart = other.getStartTime();
                 LocalDateTime otherEnd = otherStart.plusMinutes(other.getMovie().getLengthMin() + CLEANING_BUFFER_MIN);
                 if (start.isBefore(otherEnd) && otherStart.isBefore(newEnd)) {
@@ -131,9 +139,18 @@ public class CinemaFunctionService {
             throw new IllegalArgumentException("El cuerpo de la solicitud es obligatorio.");
         }
         requireIds(request.movieId(), request.roomId());
+        if (request.functionId() != null) {
+            CinemaFunction current = functionRepository.findById(request.functionId())
+                    .orElseThrow(() -> new IllegalArgumentException("Función no encontrada"));
+            EditEvaluation e = evaluateEdit(current, request.movieId(), request.roomId(),
+                    request.startTime(), request.price());
+            LocalDateTime end = request.startTime() == null ? null
+                    : request.startTime().plusMinutes(e.movie().getLengthMin());
+            return new FunctionCheckResponse(end, e.all(), e.ticketsSold());
+        }
         Movie movie = findMovie(request.movieId());
         CinemaRoom room = findRoom(request.roomId());
-        Validation v = validate(movie, room, request.startTime(), request.price());
+        Validation v = validate(movie, room, request.startTime(), request.price(), null);
         LocalDateTime end = request.startTime() == null ? null
                 : request.startTime().plusMinutes(movie.getLengthMin());
         return new FunctionCheckResponse(end, v.all());
@@ -147,7 +164,7 @@ public class CinemaFunctionService {
         Movie movie = findMovie(movieId);
         CinemaRoom room = findRoom(roomId);
 
-        Validation v = validate(movie, room, functionDetails.getStartTime(), functionDetails.getPrice());
+        Validation v = validate(movie, room, functionDetails.getStartTime(), functionDetails.getPrice(), null);
         if (!v.invalid().isEmpty()) {
             throw new IllegalArgumentException(v.invalid().get(0));
         }
@@ -159,6 +176,79 @@ public class CinemaFunctionService {
         functionDetails.setRoom(room);
 
         return functionRepository.save(functionDetails);
+    }
+
+    /** Result of validating an edit: state rules (started/locked), invalid input and overlaps, apart. */
+    private record EditEvaluation(Movie movie, long ticketsSold, List<String> state,
+                                  List<String> invalid, List<String> conflicts) {
+        List<String> all() {
+            List<String> all = new ArrayList<>(state);
+            all.addAll(invalid);
+            all.addAll(conflicts);
+            return all;
+        }
+    }
+
+    /** Single source of truth for both the edit dry-run and the real update. */
+    private EditEvaluation evaluateEdit(CinemaFunction current, Long movieId, Long roomId,
+                                        LocalDateTime start, int price) {
+        long tickets = ticketRepository.countByFunctionId(current.getId());
+        List<String> state = new ArrayList<>();
+        if (!current.getStartTime().isAfter(LocalDateTime.now(clock))) {
+            state.add("La función de «" + current.getMovie().getTitle() + "» ya comenzó ("
+                    + current.getStartTime().format(DAY_HOUR) + "); no se puede editar.");
+        }
+        if (tickets > 0) {
+            boolean changed = !movieId.equals(current.getMovie().getId())
+                    || !roomId.equals(current.getRoom().getId())
+                    || !current.getStartTime().equals(start);
+            if (changed) {
+                state.add("No se puede cambiar la película, la sala ni el horario: la función ya tiene " + tickets
+                        + (tickets == 1 ? " entrada vendida." : " entradas vendidas.")
+                        + " Solo se puede modificar el precio.");
+            }
+            List<String> invalid = new ArrayList<>();
+            if (price <= 0) {
+                invalid.add("El precio debe ser mayor a 0.");
+            }
+            Movie shown = movieId.equals(current.getMovie().getId()) ? current.getMovie()
+                    : movieRepository.findById(movieId).orElse(current.getMovie());
+            return new EditEvaluation(shown, tickets, state, invalid, new ArrayList<>());
+        }
+        Movie movie = findMovie(movieId);
+        CinemaRoom room = findRoom(roomId);
+        Validation v = validate(movie, room, start, price, current.getId());
+        return new EditEvaluation(movie, tickets, state, v.invalid(), v.conflicts());
+    }
+
+    /** Empty when the function does not exist. */
+    public Optional<CinemaFunction> updateFunction(Long id, FunctionUpdateRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("El cuerpo de la solicitud es obligatorio.");
+        }
+        requireIds(request.movieId(), request.roomId());
+        Optional<CinemaFunction> found = functionRepository.findById(id);
+        if (found.isEmpty()) {
+            return found;
+        }
+        CinemaFunction f = found.get();
+        EditEvaluation e = evaluateEdit(f, request.movieId(), request.roomId(), request.startTime(), request.price());
+        if (!e.state().isEmpty()) {
+            throw new IllegalStateException(e.state().get(0));
+        }
+        if (!e.invalid().isEmpty()) {
+            throw new IllegalArgumentException(e.invalid().get(0));
+        }
+        if (!e.conflicts().isEmpty()) {
+            throw new IllegalStateException(e.conflicts().get(0));
+        }
+        f.setPrice(request.price());
+        if (e.ticketsSold() == 0) {
+            f.setMovie(e.movie());
+            f.setRoom(findRoom(request.roomId()));
+            f.setStartTime(request.startTime());
+        }
+        return Optional.of(functionRepository.save(f));
     }
 
     public Optional<CinemaFunction> deleteFunction(Long id) {

@@ -12,6 +12,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
+import org.example.dto.FunctionUpdateRequest;
+import java.time.Clock;
+import java.time.ZoneId;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -27,6 +31,8 @@ class CinemaFunctionServiceTest {
     @Mock MovieRepository movieRepository;
     @Mock CinemaRoomRepository roomRepository;
     @Mock TicketRepository ticketRepository;
+    final LocalDateTime now = LocalDateTime.now().withNano(0);
+    @Spy Clock clock = Clock.fixed(now.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
     @InjectMocks CinemaFunctionService service;
 
     @Test
@@ -271,5 +277,220 @@ class CinemaFunctionServiceTest {
         assertEquals("No se puede eliminar la función de «Dune» del 20/12 20:00 en Sala 1: tiene 1 entrada vendida.",
                 assertThrows(IllegalStateException.class, () -> service.deleteFunction(5L)).getMessage());
         verify(functionRepository, never()).deleteById(any());
+    }
+
+    // ---- edit ----
+
+    private CinemaFunction fn(long id, Movie m, CinemaRoom r, LocalDateTime start, int price) {
+        CinemaFunction f = new CinemaFunction(m, r, start, price);
+        f.setId(id);
+        return f;
+    }
+
+    private CinemaFunction stubEditable(long id, Movie m, CinemaRoom r, LocalDateTime start, long tickets) {
+        CinemaFunction f = fn(id, m, r, start, 100);
+        stubMovieRoom(m, r);
+        lenient().when(functionRepository.findById(id)).thenReturn(Optional.of(f));
+        lenient().when(ticketRepository.countByFunctionId(id)).thenReturn(tickets);
+        lenient().when(functionRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        return f;
+    }
+
+    private String isEx(Class<? extends Exception> c, org.junit.jupiter.api.function.Executable e) {
+        return assertThrows(c, e).getMessage();
+    }
+
+    @Test
+    void updateUnknownIdIsEmpty() {
+        when(functionRepository.findById(9L)).thenReturn(Optional.empty());
+        assertTrue(service.updateFunction(9L, new FunctionUpdateRequest(1L, 1L, base, 100)).isEmpty());
+        verify(functionRepository, never()).save(any());
+    }
+
+    @Test
+    void updateNullBodyAndIds() {
+        assertEquals("El cuerpo de la solicitud es obligatorio.",
+                isEx(IllegalArgumentException.class, () -> service.updateFunction(1L, null)));
+        assertEquals("La película es obligatoria.",
+                isEx(IllegalArgumentException.class, () -> service.updateFunction(1L, new FunctionUpdateRequest(null, 1L, base, 100))));
+        assertEquals("La sala es obligatoria.",
+                isEx(IllegalArgumentException.class, () -> service.updateFunction(1L, new FunctionUpdateRequest(1L, null, base, 100))));
+    }
+
+    @Test
+    void updateStartedFunctionBlockedIncludingExactlyNow() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        stubEditable(5, dune, a, now.minusMinutes(1), 0);
+        String msg = "La función de «Dune» ya comenzó (" + now.minusMinutes(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")) + "); no se puede editar.";
+        assertEquals(msg, isEx(IllegalStateException.class, () -> service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, base, 200))));
+        stubEditable(6, dune, a, now, 0);
+        assertTrue(isEx(IllegalStateException.class, () -> service.updateFunction(6L, new FunctionUpdateRequest(1L, 1L, base, 200)))
+                .contains("ya comenzó"));
+        verify(functionRepository, never()).save(any());
+    }
+
+    @Test
+    void updateStartingOneMinuteFromNowIsAllowed() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        stubEditable(5, dune, a, now.plusMinutes(1), 0);
+        assertTrue(service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, base, 150)).isPresent());
+    }
+
+    @Test
+    void updateWithTicketsOnlyPriceChangesAndSkipsSlotValidation() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        CinemaFunction f = stubEditable(5, dune, a, base, 4);
+        CinemaFunction saved = service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, base, 250)).orElseThrow();
+        assertEquals(250, saved.getPrice());
+        assertEquals(base, saved.getStartTime());
+        assertSame(f, saved);
+        verify(functionRepository, never()).findOverlapCandidates(any(), any(), any());
+    }
+
+    @Test
+    void updateWithTicketsRejectsMovieRoomOrTimeChangeSingularAndPlural() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        stubMovieRoom(movie(2, "Otra", 90), room(2, "Sala B"));
+        CinemaFunction f = stubEditable(5, dune, a, base, 3);
+        String plural = "No se puede cambiar la película, la sala ni el horario: la función ya tiene 3 entradas vendidas. Solo se puede modificar el precio.";
+        assertEquals(plural, isEx(IllegalStateException.class, () -> service.updateFunction(5L, new FunctionUpdateRequest(2L, 1L, base, 100))));
+        assertEquals(plural, isEx(IllegalStateException.class, () -> service.updateFunction(5L, new FunctionUpdateRequest(1L, 2L, base, 100))));
+        assertEquals(plural, isEx(IllegalStateException.class, () -> service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, base.plusMinutes(5), 100))));
+        when(ticketRepository.countByFunctionId(5L)).thenReturn(1L);
+        assertEquals("No se puede cambiar la película, la sala ni el horario: la función ya tiene 1 entrada vendida. Solo se puede modificar el precio.",
+                isEx(IllegalStateException.class, () -> service.updateFunction(5L, new FunctionUpdateRequest(1L, 2L, base, 100))));
+        assertEquals(100, f.getPrice());
+        verify(functionRepository, never()).save(any());
+    }
+
+    @Test
+    void updatePriceZeroRejectedInBothModes() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        stubEditable(5, dune, a, base, 2);
+        assertEquals("El precio debe ser mayor a 0.",
+                isEx(IllegalArgumentException.class, () -> service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, base, 0))));
+        stubEditable(6, dune, a, base.plusDays(1), 0);
+        assertEquals("El precio debe ser mayor a 0.",
+                isEx(IllegalArgumentException.class, () -> service.updateFunction(6L, new FunctionUpdateRequest(1L, 1L, base.plusDays(1), 0))));
+        verify(functionRepository, never()).save(any());
+    }
+
+    @Test
+    void updateWithoutTicketsChangesEverything() {
+        Movie dune = movie(1, "Dune", 120);
+        Movie other = movie(2, "Otra", 90);
+        CinemaRoom a = room(1, "Sala A");
+        CinemaRoom b = room(2, "Sala B");
+        stubMovieRoom(other, b);
+        stubEditable(5, dune, a, base, 0);
+        when(functionRepository.findOverlapCandidates(eq(2L), any(), any())).thenReturn(List.of());
+        CinemaFunction saved = service.updateFunction(5L, new FunctionUpdateRequest(2L, 2L, base.plusDays(1), 300)).orElseThrow();
+        assertSame(other, saved.getMovie());
+        assertSame(b, saved.getRoom());
+        assertEquals(base.plusDays(1), saved.getStartTime());
+        assertEquals(300, saved.getPrice());
+    }
+
+    @Test
+    void updateWithoutTicketsRejectsPastStartMissingMovieAndOverlapWithAnother() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        CinemaFunction self = stubEditable(5, dune, a, base, 0);
+        assertEquals("La función debe empezar en el futuro.",
+                isEx(IllegalArgumentException.class, () -> service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, now.minusHours(1), 100))));
+        when(movieRepository.findById(7L)).thenReturn(Optional.empty());
+        assertEquals("Película no encontrada con ID: 7",
+                isEx(IllegalArgumentException.class, () -> service.updateFunction(5L, new FunctionUpdateRequest(7L, 1L, base, 100))));
+        CinemaFunction another = fn(6, dune, a, base.plusMinutes(60), 100);
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(self, another));
+        assertTrue(isEx(IllegalStateException.class, () -> service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, base, 100)))
+                .startsWith("La sala «Sala A» está ocupada por «Dune»"));
+        verify(functionRepository, never()).save(any());
+    }
+
+    @Test
+    void updateMovingInsideOwnSlotDoesNotSelfConflict() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        CinemaFunction self = stubEditable(5, dune, a, base, 0);
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(self));
+        CinemaFunction saved = service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, base.plusMinutes(10), 100)).orElseThrow();
+        assertEquals(base.plusMinutes(10), saved.getStartTime());
+    }
+
+    @Test
+    void updateBackToBackBoundaryWithAnotherFunction() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        stubEditable(5, dune, a, base.plusDays(2), 0);
+        CinemaFunction another = fn(6, dune, a, base, 100); // ends base+135 incl. buffer
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(another));
+        assertTrue(service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, base.plusMinutes(135), 100)).isPresent());
+        assertThrows(IllegalStateException.class,
+                () -> service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, base.plusMinutes(134), 100)));
+    }
+
+    @Test
+    void checkWithFunctionIdReportsTicketsSoldAndLockError() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        stubEditable(5, dune, a, base, 1);
+        stubMovieRoom(movie(2, "Otra", 90), room(2, "Sala B"));
+        FunctionCheckResponse r = service.checkFunction(new FunctionCheckRequest(1L, 2L, base, 0, 5L));
+        assertEquals(1, r.ticketsSold());
+        assertEquals(List.of(
+                "No se puede cambiar la película, la sala ni el horario: la función ya tiene 1 entrada vendida. Solo se puede modificar el precio.",
+                "El precio debe ser mayor a 0."), r.errors());
+        assertEquals(base.plusMinutes(120), r.endTime());
+        verify(functionRepository, never()).save(any());
+    }
+
+    @Test
+    void checkWithFunctionIdPriceOnlyHasNoErrors() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        stubEditable(5, dune, a, base, 2);
+        FunctionCheckResponse r = service.checkFunction(new FunctionCheckRequest(1L, 1L, base, 300, 5L));
+        assertTrue(r.errors().isEmpty());
+        assertEquals(2, r.ticketsSold());
+    }
+
+    @Test
+    void checkWithFunctionIdIgnoresItselfAndReportsOthersAndStarted() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom a = room(1, "Sala A");
+        CinemaFunction self = stubEditable(5, dune, a, base, 0);
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(self));
+        FunctionCheckResponse ok = service.checkFunction(new FunctionCheckRequest(1L, 1L, base.plusMinutes(10), 100, 5L));
+        assertTrue(ok.errors().isEmpty());
+        assertEquals(0, ok.ticketsSold());
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(self, fn(6, dune, a, base.plusMinutes(60), 100)));
+        assertEquals(1, service.checkFunction(new FunctionCheckRequest(1L, 1L, base, 100, 5L)).errors().size());
+        stubEditable(7, dune, a, now.minusMinutes(5), 0);
+        assertTrue(service.checkFunction(new FunctionCheckRequest(1L, 1L, base.plusDays(3), 100, 7L)).errors().get(0).contains("ya comenzó"));
+    }
+
+    @Test
+    void checkWithUnknownFunctionId() {
+        Movie dune = movie(1, "Dune", 120);
+        stubMovieRoom(dune, room(1, "Sala A"));
+        when(functionRepository.findById(9L)).thenReturn(Optional.empty());
+        assertEquals("Función no encontrada",
+                isEx(IllegalArgumentException.class, () -> service.checkFunction(new FunctionCheckRequest(1L, 1L, base, 100, 9L))));
+    }
+
+    @Test
+    void checkWithoutFunctionIdKeepsCreateBehaviourAndZeroTickets() {
+        Movie dune = movie(1, "Dune", 120);
+        stubMovieRoom(dune, room(1, "Sala A"));
+        FunctionCheckResponse r = service.checkFunction(new FunctionCheckRequest(1L, 1L, base, 100));
+        assertEquals(0, r.ticketsSold());
+        assertTrue(r.errors().isEmpty());
+        verify(ticketRepository, never()).countByFunctionId(any());
     }
 }

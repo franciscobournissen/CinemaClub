@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 
 import org.example.dto.FunctionCheckRequest;
 import org.example.dto.FunctionCheckResponse;
+import org.example.dto.FunctionUpdateRequest;
 
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +42,13 @@ public class CinemaFunctionController {
     @PostMapping("/check")
     public FunctionCheckResponse checkFunction(@RequestBody FunctionCheckRequest request) {
         return service.checkFunction(request);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<CinemaFunction> updateFunction(@PathVariable Long id,
+                                                         @RequestBody FunctionUpdateRequest request) {
+        return service.updateFunction(id, request).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{id}")
