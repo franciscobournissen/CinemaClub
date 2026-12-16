@@ -52,12 +52,27 @@ public class CinemaFunctionService {
         return ticketRepository.findOccupiedSeats(functionId);
     }
 
+    private static void requireIds(Long movieId, Long roomId) {
+        if (movieId == null) {
+            throw new IllegalArgumentException("La película es obligatoria.");
+        }
+        if (roomId == null) {
+            throw new IllegalArgumentException("La sala es obligatoria.");
+        }
+    }
+
     private Movie findMovie(Long movieId) {
+        if (movieId == null) {
+            throw new IllegalArgumentException("La película es obligatoria.");
+        }
         return movieRepository.findById(movieId)
                 .orElseThrow(() -> new IllegalArgumentException("Película no encontrada con ID: " + movieId));
     }
 
     private CinemaRoom findRoom(Long roomId) {
+        if (roomId == null) {
+            throw new IllegalArgumentException("La sala es obligatoria.");
+        }
         return roomRepository.findById(roomId)
                 .orElseThrow(() -> new IllegalArgumentException("Sala no encontrada con ID: " + roomId));
     }
@@ -112,6 +127,10 @@ public class CinemaFunctionService {
 
     /** Dry run: validates exactly like createFunction but never saves. */
     public FunctionCheckResponse checkFunction(FunctionCheckRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("El cuerpo de la solicitud es obligatorio.");
+        }
+        requireIds(request.movieId(), request.roomId());
         Movie movie = findMovie(request.movieId());
         CinemaRoom room = findRoom(request.roomId());
         Validation v = validate(movie, room, request.startTime(), request.price());
@@ -121,6 +140,10 @@ public class CinemaFunctionService {
     }
 
     public CinemaFunction createFunction(Long movieId, Long roomId, CinemaFunction functionDetails) {
+        if (functionDetails == null) {
+            throw new IllegalArgumentException("El cuerpo de la solicitud es obligatorio.");
+        }
+        requireIds(movieId, roomId);
         Movie movie = findMovie(movieId);
         CinemaRoom room = findRoom(roomId);
 

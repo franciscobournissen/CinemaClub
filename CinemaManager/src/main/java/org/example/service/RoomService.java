@@ -33,6 +33,9 @@ public class RoomService {
     }
 
     public CinemaRoom createRoom(CinemaRoom input) {
+        if (input == null) {
+            throw new IllegalArgumentException("El cuerpo de la solicitud es obligatorio.");
+        }
         String name = validate(input);
         if (roomRepository.existsByNameIgnoreCase(name)) {
             throw duplicate(name);
@@ -42,6 +45,9 @@ public class RoomService {
 
     @Transactional
     public Optional<CinemaRoom> updateRoom(Long id, CinemaRoom input) {
+        if (input == null) {
+            throw new IllegalArgumentException("El cuerpo de la solicitud es obligatorio.");
+        }
         Optional<CinemaRoom> found = roomRepository.findById(id);
         if (found.isEmpty()) {
             return Optional.empty();

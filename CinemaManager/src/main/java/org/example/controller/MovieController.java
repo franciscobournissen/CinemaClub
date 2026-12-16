@@ -35,12 +35,7 @@ public class MovieController {
 
     @PostMapping
     public ResponseEntity<?> createMovie(@RequestBody Movie newMovie) {
-        try {
-            Movie savedMovie = service.createMovie(newMovie);
-            return ResponseEntity.ok(savedMovie);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(service.createMovie(newMovie));
     }
 
     @DeleteMapping("/{id}")
