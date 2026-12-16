@@ -13,7 +13,7 @@ const past = { id: 10, movie: dune, room: roomA, startTime: '2020-01-01T20:00:00
 const later = { id: 11, movie: dune, room: roomA, startTime: '2099-12-20T20:00:00', price: 4200 };
 const sooner = { id: 12, movie: { ...dune, title: 'Alien' }, room: roomA, startTime: '2098-01-01T10:00:00', price: 1000 };
 
-function setup(fn: Record<string, unknown> = {}) {
+function setup(fn: Record<string, unknown> = {}, open = true) {
   const fs = {
     getAllFunctions: vi.fn(() => of([later, past, sooner])),
     checkFunction: vi.fn(() => of({ endTime: '2099-12-20T22:35:00', errors: [] })),
@@ -31,6 +31,7 @@ function setup(fn: Record<string, unknown> = {}) {
   const fixture = TestBed.createComponent(AdminFuncionesComponent);
   fixture.detectChanges();
   const cmp = fixture.componentInstance;
+  if (open) { cmp.openForm(); fixture.detectChanges(); }
   const el = fixture.nativeElement as HTMLElement;
   const q = <T extends HTMLElement>(s: string) => el.querySelector(s) as T;
   const fill = () => {
@@ -199,5 +200,99 @@ describe('AdminFuncionesComponent', () => {
     fixture.detectChanges();
     expect(rows(el)).toHaveLength(2);
     expect(el.querySelector('.alert-error')?.textContent).toContain('La función ya no existe.');
+  });
+
+  describe('collapsible form', () => {
+    it('is hidden by default and only shows the "Nueva función" button', () => {
+      const { el } = setup({}, false);
+      expect(el.querySelector('form')).toBeNull();
+      const btn = el.querySelector('.btn-new') as HTMLButtonElement;
+      expect(btn.textContent!.trim()).toBe('Nueva función');
+      expect(btn.getAttribute('aria-expanded')).toBe('false');
+      expect(btn.getAttribute('aria-controls')).toBe('function-form-panel');
+    });
+
+    it('opens on click, hides the button and focuses the first field', () => {
+      const { el, fixture } = setup({}, false);
+      document.body.appendChild(el);
+      (el.querySelector('.btn-new') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(el.querySelector('form')).not.toBeNull();
+      expect(el.querySelector('.btn-new')).toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('#fn-movie'));
+      el.remove();
+    });
+
+    it('Cancelar closes the form and resets values', () => {
+      const { cmp, el, fixture, fill, q } = setup();
+      fill();
+      q<HTMLButtonElement>('.btn-cancel-form').click();
+      fixture.detectChanges();
+      expect(el.querySelector('form')).toBeNull();
+      expect(cmp.movieId()).toBeNull();
+      expect(cmp.roomId()).toBeNull();
+      expect(cmp.startTime()).toBe('');
+      expect(cmp.price()).toBeNull();
+    });
+
+    it('closing from the review step resets the review', () => {
+      const { cmp, el, fixture, fill } = setup();
+      fill();
+      cmp.review();
+      cmp.confirmed.set(true);
+      fixture.detectChanges();
+      expect(cmp.step()).toBe('review');
+      cmp.backToEdit();
+      cmp.cancelForm();
+      fixture.detectChanges();
+      expect(cmp.step()).toBe('form');
+      expect(cmp.check()).toBeNull();
+      expect(cmp.confirmed()).toBe(false);
+      expect(el.querySelector('form')).toBeNull();
+    });
+
+    it('reopening after cancel shows the empty form on the form step', () => {
+      const { cmp, fixture, fill, q } = setup();
+      fill();
+      cmp.review();
+      fixture.detectChanges();
+      cmp.cancelForm();
+      cmp.openForm();
+      fixture.detectChanges();
+      expect(cmp.step()).toBe('form');
+      expect(q<HTMLSelectElement>('#fn-movie').value).toBe('');
+    });
+
+    it('publishing closes the form and keeps the success message', () => {
+      const { cmp, el, fixture, fill } = setup();
+      fill();
+      cmp.review();
+      cmp.confirmed.set(true);
+      cmp.publish();
+      fixture.detectChanges();
+      expect(el.querySelector('form')).toBeNull();
+      expect(el.querySelector('.btn-publish')).toBeNull();
+      expect(el.querySelector('.alert-success')?.textContent).toContain('Función publicada.');
+    });
+
+    it('keeps the panel open when publishing fails', () => {
+      const err = new HttpErrorResponse({ status: 409, error: { error: 'ocupada' } });
+      const { cmp, el, fixture, fill } = setup({ createFunction: vi.fn(() => throwError(() => err)) });
+      fill();
+      cmp.review();
+      cmp.confirmed.set(true);
+      cmp.publish();
+      fixture.detectChanges();
+      expect(el.querySelector('.btn-publish')).not.toBeNull();
+    });
+
+    it('both steps use the shared .form-actions container', () => {
+      const { cmp, el, fixture, fill } = setup();
+      expect(el.querySelectorAll('.form-actions .btn-cancel-form')).toHaveLength(1);
+      fill();
+      cmp.review();
+      fixture.detectChanges();
+      expect(el.querySelectorAll('.form-actions .btn-back, .form-actions .btn-publish')).toHaveLength(2);
+    });
   });
 });

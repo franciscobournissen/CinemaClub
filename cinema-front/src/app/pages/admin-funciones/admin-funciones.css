@@ -8,13 +8,6 @@
   gap: var(--space-md);
 }
 
-.form-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: var(--space-sm);
-  margin-top: var(--space-md);
-}
-
 .field input,
 .field select {
   width: 100%;
@@ -100,6 +93,7 @@
 .actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-sm);
   justify-content: flex-end;
 }

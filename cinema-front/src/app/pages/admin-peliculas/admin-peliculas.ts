@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 
 import { MovieService } from '../../services/movie.service';
 import { CLASSIFICATIONS, Movie } from '../../models/movie.model';
@@ -18,7 +18,14 @@ export class AdminPeliculasComponent implements OnInit {
   readonly classifications = CLASSIFICATIONS;
   readonly genres = ['Acción', 'Aventura', 'Animación', 'Comedia', 'Drama', 'Ciencia ficción', 'Terror', 'Suspenso', 'Romance', 'Documental'];
 
+  private injector = inject(Injector);
+
+  private focusField(id: string) {
+    afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
+  }
+
   movies = signal<Movie[]>([]);
+  formOpen = signal(false);
   loading = signal(true);
   loadError = signal(false);
 
@@ -62,6 +69,25 @@ export class AdminPeliculasComponent implements OnInit {
     });
   }
 
+  openForm() {
+    this.formOpen.set(true);
+    this.focusField('movie-title');
+  }
+
+  cancelForm() {
+    if (this.saving()) return;
+    this.resetForm();
+    this.formOpen.set(false);
+  }
+
+  private resetForm() {
+    this.title.set('');
+    this.genre.set('');
+    this.lengthMin.set(null);
+    this.classification.set('ATP');
+    this.description.set('');
+  }
+
   onLengthInput(value: string) {
     this.lengthMin.set(value === '' ? null : Number(value));
   }
@@ -80,11 +106,8 @@ export class AdminPeliculasComponent implements OnInit {
     }).subscribe({
       next: (saved) => {
         this.movies.update(list => [...list, saved]);
-        this.title.set('');
-        this.genre.set('');
-        this.lengthMin.set(null);
-        this.classification.set('ATP');
-        this.description.set('');
+        this.resetForm();
+        this.formOpen.set(false);
         this.saving.set(false);
         this.message.set({ type: 'success', text: `Película «${saved.title}» creada.` });
       },

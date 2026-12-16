@@ -27,6 +27,7 @@ function setup(errors: string[]) {
   const fixture = TestBed.createComponent(AdminFuncionesComponent);
   fixture.detectChanges();
   const cmp = fixture.componentInstance;
+  cmp.openForm();
   cmp.onMovie('1'); cmp.onRoom('5'); cmp.onStart('2099-12-20T20:00'); cmp.onPrice('4200');
   cmp.review();
   fixture.detectChanges();
