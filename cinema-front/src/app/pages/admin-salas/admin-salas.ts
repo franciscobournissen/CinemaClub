@@ -1,0 +1,177 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+
+import { RoomService } from '../../services/room.service';
+import { CinemaRoom, MAX_COLS, MAX_NAME, MAX_ROWS } from '../../models/cinema-room.model';
+import { extractErrorMessage } from '../../models/api-error.model';
+
+@Component({
+  selector: 'app-admin-salas',
+  standalone: true,
+  imports: [],
+  templateUrl: './admin-salas.html',
+  styleUrls: ['./admin-salas.css']
+})
+export class AdminSalasComponent implements OnInit {
+
+  private roomService = inject(RoomService);
+
+  readonly maxRows = MAX_ROWS;
+  readonly maxCols = MAX_COLS;
+  readonly maxName = MAX_NAME;
+
+  rooms = signal<CinemaRoom[]>([]);
+  loading = signal(true);
+  loadError = signal(false);
+
+  name = signal('');
+  rows = signal<number | null>(null);
+  cols = signal<number | null>(null);
+  editing = signal<CinemaRoom | null>(null);
+
+  saving = signal(false);
+  message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  confirmingId = signal<number | null>(null);
+  deletingId = signal<number | null>(null);
+
+  private static inRange(v: number | null, max: number): boolean {
+    return v !== null && Number.isInteger(v) && v >= 1 && v <= max;
+  }
+
+  valid = computed(() => {
+    const n = this.name().trim();
+    return n.length > 0 && n.length <= MAX_NAME
+      && AdminSalasComponent.inRange(this.rows(), MAX_ROWS)
+      && AdminSalasComponent.inRange(this.cols(), MAX_COLS);
+  });
+
+  capacity = computed(() => {
+    const r = this.rows();
+    const c = this.cols();
+    return AdminSalasComponent.inRange(r, MAX_ROWS) && AdminSalasComponent.inRange(c, MAX_COLS)
+      ? (r as number) * (c as number)
+      : 0;
+  });
+
+  ngOnInit() {
+    this.load();
+  }
+
+  load() {
+    this.loading.set(true);
+    this.loadError.set(false);
+    this.roomService.getRooms().subscribe({
+      next: (data) => {
+        this.rooms.set(data);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        console.error('Error trayendo salas:', err);
+        this.loadError.set(true);
+        this.loading.set(false);
+      }
+    });
+  }
+
+  onRowsInput(value: string) {
+    this.rows.set(value === '' ? null : Number(value));
+  }
+
+  onColsInput(value: string) {
+    this.cols.set(value === '' ? null : Number(value));
+  }
+
+  startEdit(room: CinemaRoom) {
+    this.editing.set(room);
+    this.name.set(room.name);
+    this.rows.set(room.totalRows);
+    this.cols.set(room.totalCols);
+    this.message.set(null);
+  }
+
+  cancelEdit() {
+    this.resetForm();
+    this.message.set(null);
+  }
+
+  private resetForm() {
+    this.editing.set(null);
+    this.name.set('');
+    this.rows.set(null);
+    this.cols.set(null);
+  }
+
+  save() {
+    if (!this.valid() || this.saving()) return;
+    const body = {
+      name: this.name().trim(),
+      totalRows: this.rows() as number,
+      totalCols: this.cols() as number
+    };
+    const current = this.editing();
+    this.saving.set(true);
+    this.message.set(null);
+    if (current) {
+      this.roomService.updateRoom(current.id, body).subscribe({
+        next: (saved) => {
+          this.rooms.update(list => list.map(r => (r.id === saved.id ? saved : r)));
+          this.resetForm();
+          this.saving.set(false);
+          this.message.set({ type: 'success', text: 'Sala actualizada.' });
+        },
+        error: (err) => this.onSaveError(err, 'No pudimos actualizar la sala. Intentá de nuevo.')
+      });
+    } else {
+      this.roomService.createRoom(body).subscribe({
+        next: (saved) => {
+          this.rooms.update(list => [...list, saved]);
+          this.resetForm();
+          this.saving.set(false);
+          this.message.set({ type: 'success', text: 'Sala creada.' });
+        },
+        error: (err) => this.onSaveError(err, 'No pudimos crear la sala. Intentá de nuevo.')
+      });
+    }
+  }
+
+  private onSaveError(err: unknown, fallback: string) {
+    this.saving.set(false);
+    this.message.set({ type: 'error', text: extractErrorMessage(err, fallback) });
+  }
+
+  askDelete(id: number) {
+    this.confirmingId.set(id);
+  }
+
+  cancelDelete() {
+    this.confirmingId.set(null);
+  }
+
+  confirmDelete(id: number) {
+    if (this.deletingId() !== null) return;
+    this.deletingId.set(id);
+    this.message.set(null);
+    this.roomService.deleteRoom(id).subscribe({
+      next: () => {
+        this.rooms.update(list => list.filter(r => r.id !== id));
+        this.deletingId.set(null);
+        this.confirmingId.set(null);
+        if (this.editing()?.id === id) this.resetForm();
+        this.message.set({ type: 'success', text: 'Sala eliminada.' });
+      },
+      error: (err) => {
+        this.deletingId.set(null);
+        this.confirmingId.set(null);
+        const gone = err?.status === 404;
+        const text = gone
+          ? 'La sala ya no existe.'
+          : extractErrorMessage(err, 'No pudimos eliminar la sala. Intentá de nuevo.');
+        this.message.set({ type: 'error', text });
+        if (gone) {
+          this.rooms.update(list => list.filter(r => r.id !== id));
+          if (this.editing()?.id === id) this.resetForm();
+        }
+      }
+    });
+  }
+}
