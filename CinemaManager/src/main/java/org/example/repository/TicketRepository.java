@@ -20,6 +20,12 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     long countByFunctionRoomId(Long roomId);
 
+    @Query("SELECT MAX(t.rowNumber) FROM Ticket t WHERE t.function.room.id = :roomId")
+    Integer findMaxSoldRow(@Param("roomId") Long roomId);
+
+    @Query("SELECT MAX(t.colNumber) FROM Ticket t WHERE t.function.room.id = :roomId")
+    Integer findMaxSoldCol(@Param("roomId") Long roomId);
+
     long countByFunctionId(Long functionId);
 
     @Query("SELECT COALESCE(SUM(t.function.price), 0) FROM Ticket t")

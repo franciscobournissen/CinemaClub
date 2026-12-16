@@ -28,6 +28,7 @@ import java.util.Optional;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -49,6 +50,7 @@ class SecurityRulesTest {
     @MockBean CinemaFunctionService functionService;
     @MockBean TicketService ticketService;
     @MockBean org.example.repository.CinemaRoomRepository roomRepository;
+    @MockBean RoomService roomService;
 
     private String bearer(long id, Role role) {
         User u = new User("U" + id, "u" + id + "@example.com", "hash");
@@ -260,7 +262,7 @@ class SecurityRulesTest {
 
     @Test
     void rooms_adminOnly() throws Exception {
-        when(roomRepository.findAll()).thenReturn(List.of(new org.example.model.CinemaRoom("Sala 1", 8, 10)));
+        when(roomService.getAllRooms()).thenReturn(List.of(new org.example.model.CinemaRoom("Sala 1", 8, 10)));
         mvc.perform(get("/api/rooms")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/rooms").header("Authorization", bearer(2, Role.CLIENT)))
                 .andExpect(status().isForbidden());
@@ -269,5 +271,70 @@ class SecurityRulesTest {
                 .andExpect(jsonPath("$[0].name").value("Sala 1"))
                 .andExpect(jsonPath("$[0].totalRows").value(8))
                 .andExpect(jsonPath("$[0].totalCols").value(10));
+    }
+
+    @Test
+    void roomWrites_adminOnlyWithStatuses() throws Exception {
+        String body = "{\"name\":\"Sala X\",\"totalRows\":5,\"totalCols\":6}";
+        String client = bearer(2, Role.CLIENT);
+        String admin = bearer(1, Role.ADMIN);
+        org.example.model.CinemaRoom room = new org.example.model.CinemaRoom("Sala X", 5, 6);
+
+        mvc.perform(post("/api/rooms").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/rooms/1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/rooms/1")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/rooms").header("Authorization", client)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/rooms/1").header("Authorization", client)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/rooms/1").header("Authorization", client)).andExpect(status().isForbidden());
+
+        when(roomService.createRoom(any())).thenReturn(room);
+        mvc.perform(post("/api/rooms").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Sala X"))
+                .andExpect(jsonPath("$.totalRows").value(5))
+                .andExpect(jsonPath("$.totalCols").value(6));
+
+        when(roomService.updateRoom(eq(1L), any())).thenReturn(Optional.of(room));
+        mvc.perform(put("/api/rooms/1").header("Authorization", admin)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        when(roomService.updateRoom(eq(9L), any())).thenReturn(Optional.empty());
+        mvc.perform(put("/api/rooms/9").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound()).andExpect(content().string(""));
+
+        when(roomService.deleteRoom(1L)).thenReturn(Optional.of(room));
+        mvc.perform(delete("/api/rooms/1").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Sala X"));
+        when(roomService.deleteRoom(9L)).thenReturn(Optional.empty());
+        mvc.perform(delete("/api/rooms/9").header("Authorization", admin))
+                .andExpect(status().isNotFound()).andExpect(content().string(""));
+    }
+
+    @Test
+    void roomWrites_serviceErrorsFlowThroughHandlerAsJson() throws Exception {
+        String admin = bearer(1, Role.ADMIN);
+        String body = "{\"name\":\"Sala X\",\"totalRows\":99,\"totalCols\":6}";
+        when(roomService.createRoom(any())).thenThrow(new IllegalArgumentException("Las filas deben estar entre 1 y 30."));
+        mvc.perform(post("/api/rooms").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Las filas deben estar entre 1 y 30."))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.timestamp").exists());
+        when(roomService.updateRoom(eq(1L), any())).thenThrow(new IllegalStateException("hay entradas vendidas"));
+        mvc.perform(put("/api/rooms/1").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("hay entradas vendidas"))
+                .andExpect(jsonPath("$.status").value(409));
+        when(roomService.deleteRoom(1L)).thenThrow(new IllegalStateException("tiene 3 funciones programadas"));
+        mvc.perform(delete("/api/rooms/1").header("Authorization", admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("tiene 3 funciones programadas"));
     }
 }
