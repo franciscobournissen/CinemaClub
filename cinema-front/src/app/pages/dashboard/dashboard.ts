@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
@@ -12,7 +12,34 @@ import { CinemaFunction } from '../../models/cinema-function.model';
 import { User } from '../../models/user.model';
 import { SalesSummary } from '../../models/ticket.model';
 
+import { NOW } from '../../utils/function-time';
+import { FunctionOccupancy } from '../../models/ticket.model';
 import { RoomLabelPipe, roomLabel } from '../../pipes/room-label.pipe';
+
+/** Una función con menos de este % de ocupación se considera de "poca venta". */
+export const LOW_SALES_THRESHOLD = 25;
+/** Ventana (horas, inclusive) en la que se avisa la poca venta. */
+export const LOW_SALES_WINDOW_HOURS = 48;
+
+/** "$12.500" */
+export function formatMoney(value: number): string {
+  const n = Math.round(value ?? 0);
+  const grouped = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (n < 0 ? '-$' : '$') + grouped;
+}
+
+/** Poca venta: empieza entre ahora y 48 h inclusive (48 h exactas se marca) y ocupación < 25 (25 exacto no). */
+export function isLowSales(f: Pick<FunctionOccupancy, 'startTime' | 'occupancy'>, now: Date): boolean {
+  const diffMs = new Date(f.startTime).getTime() - now.getTime();
+  return diffMs >= 0 && diffMs <= LOW_SALES_WINDOW_HOURS * 3600_000 && f.occupancy < LOW_SALES_THRESHOLD;
+}
+
+/** "2026-12-16" -> "mié 16" */
+export function dayLabel(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const wd = new Date(y, m - 1, d).toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '');
+  return `${wd} ${d}`;
+}
 
 @Component({
   selector: 'app-dashboard',
@@ -27,6 +54,8 @@ export class DashboardComponent implements OnInit {
   private functionService = inject(FunctionService);
   private userService = inject(UserService);
   private ticketService = inject(TicketService);
+  private now = inject(NOW);
+  private destroyRef = inject(DestroyRef);
 
   movies = signal<Movie[]>([]);
   functions = signal<CinemaFunction[]>([]);
@@ -38,16 +67,55 @@ export class DashboardComponent implements OnInit {
   loading = computed(() => this.pending() > 0);
   loadError = signal(false);
 
-  today = new Date();
+  today = signal(this.now());
+
+  constructor() {
+    const id = setInterval(() => this.today.set(this.now()), 60_000);
+    this.destroyRef.onDestroy(() => clearInterval(id));
+  }
+
+  dailySales = computed(() => this.summary()?.dailySales ?? []);
+
+  /** Barras: altura relativa al máximo de entradas del período (máx = 100%, 0 = 0%). */
+  dailyBars = computed(() => {
+    const days = this.dailySales();
+    const max = Math.max(0, ...days.map(d => d.ticketsSold));
+    return days.map(d => ({
+      ...d,
+      pct: max > 0 ? (d.ticketsSold / max) * 100 : 0,
+      label: dayLabel(d.date),
+      money: formatMoney(d.revenue)
+    }));
+  });
+  hasDailySales = computed(() => this.dailySales().some(d => d.ticketsSold > 0 || d.revenue > 0));
+
+  /** Ranking: barra relativa a la película más vendida (la primera). */
+  topMovies = computed(() => {
+    const list = this.summary()?.topMovies ?? [];
+    const first = list[0]?.ticketsSold ?? 0;
+    return list.map((m, i) => ({
+      ...m,
+      rank: i + 1,
+      pct: first > 0 ? (m.ticketsSold / first) * 100 : 0,
+      money: formatMoney(m.revenue)
+    }));
+  });
+
+  upcomingOccupancy = computed(() => {
+    const now = this.today();
+    return (this.summary()?.upcomingFunctions ?? []).map(f => ({
+      ...f,
+      lowSales: isLowSales(f, now)
+    }));
+  });
 
   upcomingFunctions = computed(() => {
-    const now = Date.now();
+    const now = this.today().getTime();
     return this.functions()
       .filter(f => new Date(f.startTime).getTime() >= now)
       .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
   });
 
-  nextFunctions = computed(() => this.upcomingFunctions().slice(0, 5));
   nextFunction = computed(() => this.upcomingFunctions()[0] ?? null);
 
   featuredMovies = computed(() => this.movies().slice(0, 6));
@@ -86,6 +154,12 @@ export class DashboardComponent implements OnInit {
     this.ticketService.getSalesSummary().subscribe({
       next: (data) => { this.summary.set(data); this.done(); },
       error: (err) => this.fail('ventas', err)
+    });
+  }
+
+  whenText(startTime: string): string {
+    return new Date(startTime).toLocaleString('es-AR', {
+      weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
     });
   }
 

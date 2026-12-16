@@ -8,7 +8,7 @@
         <line x1="8" y1="2" x2="8" y2="6" />
         <line x1="3" y1="10" x2="21" y2="10" />
       </svg>
-      <span class="date-text">{{ today | date:"EEEE d 'de' MMMM, HH:mm" }}</span>
+      <span class="date-text">{{ today() | date:"EEEE d 'de' MMMM, HH:mm" }}</span>
     </p>
   </header>
 
@@ -109,20 +109,77 @@
     <div class="dashboard-col">
 
       <div class="card">
-        <h2 class="card-title">Próximas sesiones</h2>
+        <h2 class="card-title">Próximas funciones</h2>
 
-        <ul class="session-list">
-          @for (f of nextFunctions(); track f.id) {
-            <li>
-              <a class="session-row" routerLink="/tickets" [queryParams]="{ functionId: f.id }">
-                <span class="session-time">{{ f.startTime | date:'EEE d · HH:mm' }}</span>
-                <span class="session-detail">{{ f.room.name | roomLabel }} · {{ f.movie.title }}</span>
-              </a>
+        <ul class="upcoming-list">
+          @for (f of upcomingOccupancy(); track f.functionId) {
+            <li class="upcoming-row">
+              <div class="room-head">
+                <span class="room-name">{{ f.movieTitle }}</span>
+                @if (f.lowSales) {
+                  <span class="badge-low">Poca venta</span>
+                }
+              </div>
+              <span class="room-detail">{{ f.roomName | roomLabel }} · {{ whenText(f.startTime) }}</span>
+              <div class="room-head">
+                <span class="room-detail">{{ f.ticketsSold }}/{{ f.capacity }} vendidas</span>
+                <span class="room-pct">{{ f.occupancy | number:'1.0-1' }}%</span>
+              </div>
+              <div class="bar" role="progressbar" aria-label="Ocupación" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="f.occupancy">
+                <div class="bar-fill" [style.width.%]="f.occupancy"></div>
+              </div>
             </li>
           } @empty {
-            <li class="empty-state">No hay sesiones próximas.</li>
+            <li class="empty-state">No hay funciones próximas.</li>
           }
         </ul>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Ventas de los últimos 7 días</h2>
+
+        @if (hasDailySales()) {
+          <div class="chart" role="list">
+            @for (d of dailyBars(); track d.date) {
+              <div class="chart-col" role="listitem"
+                   [attr.aria-label]="d.label + ': ' + d.ticketsSold + ' entradas, ' + d.money"
+                   [title]="d.label + ': ' + d.ticketsSold + ' entradas, ' + d.money">
+                <span class="chart-value">{{ d.ticketsSold }}</span>
+                <div class="chart-track">
+                  <div class="chart-bar" [style.height.%]="d.pct"></div>
+                </div>
+                <span class="chart-label">{{ d.label }}</span>
+                <span class="chart-money">{{ d.money }}</span>
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="empty-state">Sin ventas en los últimos 7 días.</p>
+        }
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Películas más vendidas</h2>
+
+        <ol class="top-list">
+          @for (m of topMovies(); track m.movieId) {
+            <li class="top-row">
+              <span class="top-rank">{{ m.rank }}</span>
+              <div class="top-body">
+                <div class="room-head">
+                  <span class="room-name">{{ m.title }}</span>
+                  <span class="room-pct">{{ m.money }}</span>
+                </div>
+                <span class="room-detail">{{ m.ticketsSold }} {{ m.ticketsSold === 1 ? 'entrada vendida' : 'entradas vendidas' }}</span>
+                <div class="bar" aria-hidden="true">
+                  <div class="bar-fill" [style.width.%]="m.pct"></div>
+                </div>
+              </div>
+            </li>
+          } @empty {
+            <li class="empty-state">Todavía no hay ventas.</li>
+          }
+        </ol>
       </div>
 
       <div class="card">
