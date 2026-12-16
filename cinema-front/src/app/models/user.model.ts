@@ -6,3 +6,17 @@ export interface User {
   email: string;
   role: Role;
 }
+
+export interface UserCreateRequest {
+  name: string;
+  email: string;
+  password: string;
+  role: Role;
+}
+
+export interface UserUpdateRequest {
+  name: string;
+  email: string;
+  role: Role;
+  newPassword?: string;
+}
