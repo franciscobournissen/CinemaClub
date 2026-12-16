@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
 
 import { FunctionService } from '../../services/function.service';
@@ -34,7 +34,14 @@ export class AdminFuncionesComponent implements OnInit {
   private movieService = inject(MovieService);
   private roomService = inject(RoomService);
 
+  private injector = inject(Injector);
+
+  private focusField(id: string) {
+    afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
+  }
+
   functions = signal<CinemaFunction[]>([]);
+  formOpen = signal(false);
   movies = signal<Movie[]>([]);
   rooms = signal<CinemaRoom[]>([]);
   loading = signal(true);
@@ -157,6 +164,26 @@ export class AdminFuncionesComponent implements OnInit {
     });
   }
 
+  openForm() {
+    this.formOpen.set(true);
+    this.focusField('fn-movie');
+  }
+
+  cancelForm() {
+    if (this.publishing() || this.checking()) return;
+    this.resetForm();
+    this.formOpen.set(false);
+  }
+
+  private resetForm() {
+    this.movieId.set(null);
+    this.roomId.set(null);
+    this.startTime.set('');
+    this.price.set(null);
+    this.invalidate();
+    this.step.set('form');
+  }
+
   backToEdit() {
     if (this.publishing()) return;
     this.invalidate();
@@ -173,12 +200,8 @@ export class AdminFuncionesComponent implements OnInit {
     }).subscribe({
       next: () => {
         this.publishing.set(false);
-        this.movieId.set(null);
-        this.roomId.set(null);
-        this.startTime.set('');
-        this.price.set(null);
-        this.invalidate();
-        this.step.set('form');
+        this.resetForm();
+        this.formOpen.set(false);
         this.message.set({ type: 'success', text: 'Función publicada.' });
         this.loadFunctions();
       },

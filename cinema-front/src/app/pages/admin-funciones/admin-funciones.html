@@ -8,7 +8,14 @@
     </p>
   }
 
-  <div class="card">
+  <div class="page-actions">
+    @if (!formOpen()) {
+      <button type="button" class="btn btn-primary btn-new" aria-controls="function-form-panel" aria-expanded="false" (click)="openForm()">Nueva función</button>
+    }
+  </div>
+
+  @if (formOpen()) {
+  <div class="card" id="function-form-panel">
     @if (step() === 'form') {
       <h2 class="card-title">Nueva función</h2>
       @if (optionsError()) {
@@ -45,6 +52,7 @@
           <button type="submit" class="btn btn-primary btn-review" [disabled]="!valid() || checking()">
             {{ checking() ? 'Verificando…' : 'Revisar' }}
           </button>
+          <button type="button" class="btn btn-secondary btn-cancel-form" [disabled]="checking()" (click)="cancelForm()">Cancelar</button>
         </div>
       </form>
     } @else {
@@ -93,6 +101,7 @@
       </div>
     }
   </div>
+  }
 
   <div class="card">
     @if (loading()) {

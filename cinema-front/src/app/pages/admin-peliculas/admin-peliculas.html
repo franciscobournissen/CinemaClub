@@ -8,7 +8,14 @@
     </p>
   }
 
-  <div class="card">
+  <div class="page-actions">
+    @if (!formOpen()) {
+      <button type="button" class="btn btn-primary btn-new" aria-controls="movie-form-panel" aria-expanded="false" (click)="openForm()">Nueva película</button>
+    }
+  </div>
+
+  @if (formOpen()) {
+  <div class="card" id="movie-form-panel">
     <h2 class="card-title">Nueva película</h2>
     <form class="movie-form" (submit)="$event.preventDefault(); create()">
       <div class="field">
@@ -45,9 +52,11 @@
         <button type="submit" class="btn btn-primary" [disabled]="!valid() || saving()">
           {{ saving() ? 'Guardando…' : 'Crear película' }}
         </button>
+        <button type="button" class="btn btn-secondary btn-cancel-form" [disabled]="saving()" (click)="cancelForm()">Cancelar</button>
       </div>
     </form>
   </div>
+  }
 
   <div class="card">
     @if (loading()) {

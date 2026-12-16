@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 
 import { RoomService } from '../../services/room.service';
 import { CinemaRoom, MAX_COLS, MAX_NAME, MAX_ROWS } from '../../models/cinema-room.model';
@@ -19,7 +19,14 @@ export class AdminSalasComponent implements OnInit {
   readonly maxCols = MAX_COLS;
   readonly maxName = MAX_NAME;
 
+  private injector = inject(Injector);
+
+  private focusField(id: string) {
+    afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
+  }
+
   rooms = signal<CinemaRoom[]>([]);
+  formOpen = signal(false);
   loading = signal(true);
   loadError = signal(false);
 
@@ -81,7 +88,16 @@ export class AdminSalasComponent implements OnInit {
     this.cols.set(value === '' ? null : Number(value));
   }
 
+  /** "Nueva sala" is hidden while the form is open, so this always starts from create mode with empty values. */
+  openForm() {
+    this.resetForm();
+    this.formOpen.set(true);
+    this.focusField('room-name');
+  }
+
   startEdit(room: CinemaRoom) {
+    this.formOpen.set(true);
+    this.focusField('room-name');
     this.editing.set(room);
     this.name.set(room.name);
     this.rows.set(room.totalRows);
@@ -89,12 +105,14 @@ export class AdminSalasComponent implements OnInit {
     this.message.set(null);
   }
 
+  /** Closes the form (create or edit mode) and discards its values. */
   cancelEdit() {
     this.resetForm();
     this.message.set(null);
   }
 
   private resetForm() {
+    this.formOpen.set(false);
     this.editing.set(null);
     this.name.set('');
     this.rows.set(null);

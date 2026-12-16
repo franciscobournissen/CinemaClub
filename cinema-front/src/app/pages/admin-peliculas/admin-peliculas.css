@@ -8,8 +8,7 @@
   gap: var(--space-md);
 }
 
-.field-wide,
-.form-actions {
+.field-wide {
   grid-column: 1 / -1;
 }
 
@@ -53,6 +52,7 @@
 .actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-sm);
   justify-content: flex-end;
 }

@@ -35,4 +35,22 @@ describe('AdminSalas DOM', () => {
     expect(el.querySelectorAll('.room-row')).toHaveLength(2);
     expect(el.querySelector('.confirm')).toBeNull();
   });
+
+  it('puts the form buttons in the shared .form-actions container (create and edit)', () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: RoomService, useValue: { getRooms: () => of([s1]) } }]
+    });
+    const fixture = TestBed.createComponent(AdminSalasComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('.btn-new')!.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('form .form-actions > button')).toHaveLength(2);
+    el.querySelector<HTMLButtonElement>('.btn-cancel-form')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('.btn-edit')!.click();
+    fixture.detectChanges();
+    const buttons = Array.from(el.querySelectorAll('form .form-actions > button')).map(b => b.textContent!.trim());
+    expect(buttons).toEqual(['Guardar cambios', 'Cancelar edición']);
+  });
 });

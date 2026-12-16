@@ -8,7 +8,7 @@ import { MovieService } from '../../services/movie.service';
 const dune = { id: 1, title: 'Dune', lengthMin: 155, genre: 'Ciencia ficción', classification: 'ATP' };
 const alien = { id: 2, title: 'Alien', lengthMin: 117, genre: 'Terror', classification: '+18' };
 
-function setup(overrides: Record<string, unknown> = {}) {
+function setup(overrides: Record<string, unknown> = {}, open = true) {
   const svc = {
     getMovies: vi.fn(() => of([dune, alien])),
     createMovie: vi.fn(),
@@ -18,6 +18,7 @@ function setup(overrides: Record<string, unknown> = {}) {
   TestBed.configureTestingModule({ providers: [{ provide: MovieService, useValue: svc }] });
   const fixture = TestBed.createComponent(AdminPeliculasComponent);
   fixture.detectChanges();
+  if (open) { fixture.componentInstance.openForm(); fixture.detectChanges(); }
   const el = fixture.nativeElement as HTMLElement;
   return { fixture, cmp: fixture.componentInstance, svc, el };
 }
@@ -120,5 +121,67 @@ describe('AdminPeliculasComponent', () => {
     fixture.detectChanges();
     expect(rows(el)).toHaveLength(2);
     expect(el.querySelector('.alert-error')?.textContent).toContain(msg);
+  });
+
+  describe('collapsible form', () => {
+    it('is hidden by default and only shows the "Nueva película" button', () => {
+      const { el } = setup({}, false);
+      expect(el.querySelector('form')).toBeNull();
+      const btn = el.querySelector('.btn-new') as HTMLButtonElement;
+      expect(btn.textContent!.trim()).toBe('Nueva película');
+      expect(btn.getAttribute('aria-expanded')).toBe('false');
+      expect(btn.getAttribute('aria-controls')).toBe('movie-form-panel');
+    });
+
+    it('opens on click, hides the button and focuses the first field', () => {
+      const { el, fixture } = setup({}, false);
+      document.body.appendChild(el);
+      (el.querySelector('.btn-new') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(el.querySelector('form')).not.toBeNull();
+      expect(el.querySelector('#movie-form-panel')).not.toBeNull();
+      expect(el.querySelector('.btn-new')).toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('#movie-title'));
+      el.remove();
+    });
+
+    it('Cancelar closes the form and resets its values', () => {
+      const { cmp, el, fixture } = setup();
+      cmp.title.set('X'); cmp.genre.set('Drama'); cmp.lengthMin.set(50); cmp.description.set('d');
+      fixture.detectChanges();
+      (el.querySelector('.btn-cancel-form') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(el.querySelector('form')).toBeNull();
+      expect(cmp.title()).toBe('');
+      expect(cmp.genre()).toBe('');
+      expect(cmp.lengthMin()).toBeNull();
+      expect(cmp.description()).toBe('');
+      expect(el.querySelector('.btn-new')).not.toBeNull();
+    });
+
+    it('a successful create closes the form and keeps the success message', () => {
+      const created = { id: 3, title: 'Heat', lengthMin: 170, genre: 'Acción', classification: 'ATP' };
+      const { cmp, el, fixture } = setup({ createMovie: vi.fn(() => of(created)) });
+      cmp.title.set('Heat'); cmp.genre.set('Acción'); cmp.lengthMin.set(170);
+      cmp.create();
+      fixture.detectChanges();
+      expect(el.querySelector('form')).toBeNull();
+      expect(el.querySelector('.alert-success')?.textContent).toContain('Heat');
+    });
+
+    it('keeps the form open when creating fails', () => {
+      const err = new HttpErrorResponse({ status: 400, error: 'Título inválido' });
+      const { cmp, el, fixture } = setup({ createMovie: vi.fn(() => throwError(() => err)) });
+      cmp.title.set('A'); cmp.genre.set('B'); cmp.lengthMin.set(20);
+      cmp.create();
+      fixture.detectChanges();
+      expect(el.querySelector('form')).not.toBeNull();
+    });
+
+    it('the action buttons use the shared .form-actions container', () => {
+      const { el } = setup();
+      const box = el.querySelector('form .form-actions')!;
+      expect(box.querySelectorAll('button')).toHaveLength(2);
+    });
   });
 });

@@ -171,3 +171,23 @@ a {
   padding: var(--space-lg);
   box-shadow: var(--shadow-card);
 }
+
+/* Barra con el botón que abre el formulario de alta (admin) */
+.page-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-md);
+}
+
+.page-actions:empty {
+  display: none;
+}
+
+/* Botones de acción de los formularios: separados y con wrap en pantallas angostas */
+.form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}

@@ -8,7 +8,14 @@
     </p>
   }
 
-  <div class="card">
+  <div class="page-actions">
+    @if (!formOpen()) {
+      <button type="button" class="btn btn-primary btn-new" aria-controls="room-form-panel" aria-expanded="false" (click)="openForm()">Nueva sala</button>
+    }
+  </div>
+
+  @if (formOpen()) {
+  <div class="card" id="room-form-panel">
     <h2 class="card-title">{{ editing() ? 'Editar sala «' + editing()!.name + '»' : 'Nueva sala' }}</h2>
     <form class="room-form" (submit)="$event.preventDefault(); save()">
       <div class="field">
@@ -28,12 +35,13 @@
         <button type="submit" class="btn btn-primary" [disabled]="!valid() || saving()">
           {{ saving() ? 'Guardando…' : (editing() ? 'Guardar cambios' : 'Crear sala') }}
         </button>
-        @if (editing()) {
-          <button type="button" class="btn btn-secondary btn-cancel-edit" [disabled]="saving()" (click)="cancelEdit()">Cancelar edición</button>
-        }
+        <button type="button" class="btn btn-secondary" [class.btn-cancel-edit]="editing()" [class.btn-cancel-form]="!editing()" [disabled]="saving()" (click)="cancelEdit()">
+          {{ editing() ? 'Cancelar edición' : 'Cancelar' }}
+        </button>
       </div>
     </form>
   </div>
+  }
 
   <div class="card">
     @if (loading()) {

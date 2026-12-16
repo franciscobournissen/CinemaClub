@@ -8,7 +8,7 @@ import { RoomService } from '../../services/room.service';
 const s1 = { id: 1, name: 'Sala 1', totalRows: 8, totalCols: 10 };
 const s2 = { id: 2, name: 'Sala 2', totalRows: 5, totalCols: 6 };
 
-function setup(overrides: Record<string, unknown> = {}) {
+function setup(overrides: Record<string, unknown> = {}, open = true) {
   const svc = {
     getRooms: vi.fn(() => of([s1, s2])),
     createRoom: vi.fn(),
@@ -19,6 +19,7 @@ function setup(overrides: Record<string, unknown> = {}) {
   TestBed.configureTestingModule({ providers: [{ provide: RoomService, useValue: svc }] });
   const fixture = TestBed.createComponent(AdminSalasComponent);
   fixture.detectChanges();
+  if (open) { fixture.componentInstance.openForm(); fixture.detectChanges(); }
   const el = fixture.nativeElement as HTMLElement;
   return { fixture, cmp: fixture.componentInstance, svc, el };
 }
@@ -181,5 +182,103 @@ describe('AdminSalasComponent', () => {
     fixture.detectChanges();
     expect(rows(el)).toHaveLength(1);
     expect(el.querySelector('.alert-error')?.textContent).toContain('La sala ya no existe.');
+  });
+
+  describe('collapsible form', () => {
+    it('is hidden by default and only shows the "Nueva sala" button', () => {
+      const { el } = setup({}, false);
+      expect(el.querySelector('form')).toBeNull();
+      const btn = el.querySelector('.btn-new') as HTMLButtonElement;
+      expect(btn.textContent!.trim()).toBe('Nueva sala');
+      expect(btn.getAttribute('aria-expanded')).toBe('false');
+      expect(btn.getAttribute('aria-controls')).toBe('room-form-panel');
+    });
+
+    it('opens on click, hides the button and focuses the first field', () => {
+      const { el, fixture } = setup({}, false);
+      document.body.appendChild(el);
+      (el.querySelector('.btn-new') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(el.querySelector('form')).not.toBeNull();
+      expect(el.querySelector('h2.card-title')!.textContent).toContain('Nueva sala');
+      expect(el.querySelector('.btn-new')).toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('#room-name'));
+      el.remove();
+    });
+
+    it('Cancelar closes the form and resets its values', () => {
+      const { cmp, el, fixture } = setup();
+      cmp.name.set('X'); cmp.rows.set(3); cmp.cols.set(4);
+      fixture.detectChanges();
+      click(el, '.btn-cancel-form');
+      fixture.detectChanges();
+      expect(el.querySelector('form')).toBeNull();
+      expect(cmp.name()).toBe('');
+      expect(cmp.rows()).toBeNull();
+      expect(cmp.cols()).toBeNull();
+    });
+
+    it('Editar opens the form in edit mode and focuses the first field', () => {
+      const { cmp, el, fixture } = setup({}, false);
+      document.body.appendChild(el);
+      expect(el.querySelector('form')).toBeNull();
+      click(el, '.btn-edit');
+      fixture.detectChanges();
+      expect(el.querySelector('form')).not.toBeNull();
+      expect(el.querySelector('h2.card-title')!.textContent).toContain('Editar sala «Sala 1»');
+      expect(cmp.name()).toBe('Sala 1');
+      expect(document.activeElement).toBe(el.querySelector('#room-name'));
+      el.remove();
+    });
+
+    it('Cancelar edición closes the form', () => {
+      const { el, fixture } = setup({}, false);
+      click(el, '.btn-edit');
+      fixture.detectChanges();
+      click(el, '.btn-cancel-edit');
+      fixture.detectChanges();
+      expect(el.querySelector('form')).toBeNull();
+    });
+
+    it('a successful create closes the form and keeps the success message', () => {
+      const created = { id: 3, name: 'Sala 3', totalRows: 4, totalCols: 5 };
+      const { cmp, el, fixture } = setup({ createRoom: vi.fn(() => of(created)) });
+      cmp.name.set('Sala 3'); cmp.rows.set(4); cmp.cols.set(5);
+      cmp.save();
+      fixture.detectChanges();
+      expect(el.querySelector('form')).toBeNull();
+      expect(el.querySelector('.alert-success')?.textContent).toContain('Sala creada.');
+    });
+
+    it('a successful edit closes the form', () => {
+      const updated = { id: 1, name: 'Sala Uno', totalRows: 8, totalCols: 10 };
+      const { cmp, el, fixture } = setup({ updateRoom: vi.fn(() => of(updated)) }, false);
+      click(el, '.btn-edit');
+      fixture.detectChanges();
+      cmp.name.set('Sala Uno');
+      cmp.save();
+      fixture.detectChanges();
+      expect(el.querySelector('form')).toBeNull();
+      expect(el.querySelector('.alert-success')?.textContent).toContain('Sala actualizada.');
+    });
+
+    it('deleting the room being edited closes the form', () => {
+      const { cmp, el, fixture } = setup({ deleteRoom: vi.fn(() => of(null)) }, false);
+      click(el, '.btn-edit');
+      fixture.detectChanges();
+      cmp.confirmDelete(1);
+      fixture.detectChanges();
+      expect(el.querySelector('form')).toBeNull();
+      expect(cmp.editing()).toBeNull();
+    });
+
+    it('keeps the form open when saving fails', () => {
+      const err = new HttpErrorResponse({ status: 400, error: { error: 'mal' } });
+      const { cmp, el, fixture } = setup({ createRoom: vi.fn(() => throwError(() => err)) });
+      cmp.name.set('S'); cmp.rows.set(2); cmp.cols.set(2);
+      cmp.save();
+      fixture.detectChanges();
+      expect(el.querySelector('form')).not.toBeNull();
+    });
   });
 });
