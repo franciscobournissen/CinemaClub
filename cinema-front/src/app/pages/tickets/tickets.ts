@@ -10,6 +10,7 @@ import { TicketService } from '../../services/ticket.service';
 import { CinemaFunction } from '../../models/cinema-function.model';
 import { TicketResponse } from '../../models/ticket.model';
 import { ApiError } from '../../models/api-error.model';
+import { NOW, isUpcoming } from '../../utils/function-time';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 
 interface Seat {
@@ -30,6 +31,9 @@ export class TicketsComponent implements OnInit {
   private functionService = inject(FunctionService);
   private auth = inject(AuthService);
   private ticketService = inject(TicketService);
+  private now = inject(NOW);
+  private requestedId: number | null = null;
+  private functionsLoaded = false;
 
   functions = signal<CinemaFunction[]>([]);
   currentUser = this.auth.user;
@@ -42,6 +46,7 @@ export class TicketsComponent implements OnInit {
   loadingTickets = signal(false);
   buying = signal(false);
   occupiedSeatsError = signal(false);
+  unavailableNotice = signal(false);
   message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
 
   selectedFunction = computed(() =>
@@ -59,9 +64,9 @@ export class TicketsComponent implements OnInit {
   });
 
   ngOnInit() {
-    this.functionService.getAllFunctions().subscribe({
-      next: (data) => this.functions.set(data),
-      error: (err) => console.error('Error trayendo funciones:', err)
+    this.loadFunctions(() => {
+      this.functionsLoaded = true;
+      this.applyRequested();
     });
 
     const user = this.auth.user();
@@ -71,8 +76,30 @@ export class TicketsComponent implements OnInit {
 
     this.route.queryParamMap.subscribe(params => {
       const fid = params.get('functionId');
-      this.selectFunction(fid ? Number(fid) : null);
+      this.requestedId = fid ? Number(fid) : null;
+      if (this.functionsLoaded) {
+        this.applyRequested();
+      }
     });
+  }
+
+  /** Trae todas las funciones y se queda solo con las próximas. */
+  private loadFunctions(done?: () => void) {
+    this.functionService.getAllFunctions().subscribe({
+      next: (data) => {
+        this.functions.set(data.filter(f => isUpcoming(f.startTime, this.now())));
+        done?.();
+      },
+      error: (err) => console.error('Error trayendo funciones:', err)
+    });
+  }
+
+  /** Preselecciona la función pedida por URL solo si sigue disponible. */
+  private applyRequested() {
+    const id = this.requestedId;
+    const available = id !== null && this.functions().some(f => f.id === id);
+    this.selectFunction(available ? id : null);
+    this.unavailableNotice.set(id !== null && !available);
   }
 
   onFunctionChange(event: Event) {
@@ -81,6 +108,7 @@ export class TicketsComponent implements OnInit {
   }
 
   selectFunction(id: number | null) {
+    this.unavailableNotice.set(false);
     this.selectedFunctionId.set(id);
     this.selectedSeat.set(null);
     this.occupiedSeats.set(new Set());
@@ -175,9 +203,24 @@ export class TicketsComponent implements OnInit {
         this.buying.set(false);
         const apiError = err.error as ApiError | undefined;
 
-        if (err.status === 409) {
+        // El backend usa 409 para dos casos: asiento tomado (mensaje que empieza
+        // con "¡Bloqueado!") y función ya comenzada/terminada (cualquier otro 409).
+        const seatTaken = err.status === 409 && (apiError?.error ?? '').startsWith('¡Bloqueado!');
+        const functionStarted = err.status === 409 && !seatTaken;
+
+        if (seatTaken) {
           this.selectedSeat.set(null);
           this.loadOccupiedSeats(functionId);
+        } else if (functionStarted) {
+          this.selectedSeat.set(null);
+          this.loadFunctions(() => {
+            if (this.selectedFunctionId() === functionId && !this.functions().some(f => f.id === functionId)) {
+              // La función ya no es reservable: se limpia sin borrar el mensaje de error.
+              this.selectedFunctionId.set(null);
+              this.occupiedSeats.set(new Set());
+              this.occupiedSeatsError.set(false);
+            }
+          });
         }
 
         const text = err.status === 403

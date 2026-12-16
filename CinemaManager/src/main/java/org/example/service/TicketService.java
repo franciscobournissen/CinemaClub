@@ -12,6 +12,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -24,17 +27,29 @@ public class TicketService {
     private final UserRepository userRepository;
     private final CinemaFunctionRepository functionRepository;
     private final CinemaRoomRepository roomRepository;
+    private final Clock clock;
 
-    public TicketService(TicketRepository ticketRepository, UserRepository userRepository, CinemaFunctionRepository functionRepository, CinemaRoomRepository roomRepository) {
+    public TicketService(TicketRepository ticketRepository, UserRepository userRepository, CinemaFunctionRepository functionRepository, CinemaRoomRepository roomRepository, Clock clock) {
         this.ticketRepository = ticketRepository;
         this.userRepository = userRepository;
         this.functionRepository = functionRepository;
         this.roomRepository = roomRepository;
+        this.clock = clock;
     }
 
     public Ticket buyTicket(Long userId, Long functionId, int row, int col) {
 
         String occupiedMsg = "¡Bloqueado! El asiento Fila " + row + " Columna " + col + " ya está ocupado para esta función.";
+        // Una función que ya empezó (o terminó) no se puede comprar; gana sobre "asiento ocupado".
+        // Si la función no existe se sigue con el orden de siempre (ocupado -> usuario -> función).
+        functionRepository.findById(functionId).ifPresent(f -> {
+            if (!f.getStartTime().isAfter(LocalDateTime.now(clock))) {
+                throw new IllegalStateException("La función de «" + f.getMovie().getTitle() + "» ya comenzó ("
+                        + f.getStartTime().format(DateTimeFormatter.ofPattern("dd/MM HH:mm"))
+                        + "); no se pueden comprar entradas.");
+            }
+        });
+
         if (ticketRepository.existsByFunctionIdAndRowNumberAndColNumber(functionId, row, col)) {
             throw new IllegalStateException(occupiedMsg);
         }

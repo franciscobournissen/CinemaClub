@@ -5,6 +5,7 @@ import { MovieService } from '../../services/movie.service';
 import { FunctionService } from '../../services/function.service';
 import { Movie } from '../../models/movie.model';
 import { CinemaFunction } from '../../models/cinema-function.model';
+import { NOW, isUpcoming } from '../../utils/function-time';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 
 @Component({
@@ -24,6 +25,7 @@ export class CarteleraComponent implements OnInit {
 
   private movieService = inject(MovieService);
   private functionService = inject(FunctionService);
+  private now = inject(NOW);
 
   ngOnInit() {
     this.movieService.getMovies().subscribe({
@@ -39,7 +41,7 @@ export class CarteleraComponent implements OnInit {
 
     this.functionService.getAllFunctions().subscribe({
       next: (allFunctions) => {
-        const filtered = allFunctions.filter(f => f.movie.id === movie.id);
+        const filtered = allFunctions.filter(f => f.movie.id === movie.id && isUpcoming(f.startTime, this.now()));
         this.movieFunctions.set(filtered);
         this.loadingFunctions.set(false);
       },

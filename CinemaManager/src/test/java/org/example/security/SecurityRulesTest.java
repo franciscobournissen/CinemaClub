@@ -150,6 +150,18 @@ class SecurityRulesTest {
     }
 
     @Test
+    void buy_startedFunctionIs409Json() throws Exception {
+        when(ticketService.buyTicket(anyLong(), anyLong(), anyInt(), anyInt())).thenThrow(new IllegalStateException(
+                "La función de «Dune» ya comenzó (20/12 20:00); no se pueden comprar entradas."));
+        mvc.perform(post("/api/tickets/buy").header("Authorization", bearer(2, Role.CLIENT))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":2,\"functionId\":1,\"rowNumber\":1,\"colNumber\":1}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("La función de «Dune» ya comenzó (20/12 20:00); no se pueden comprar entradas."));
+    }
+
+    @Test
     void myTickets_ownerOrAdminOnly() throws Exception {
         when(ticketService.getTicketsByUser(2L)).thenReturn(List.of());
         mvc.perform(get("/api/tickets/user/2")).andExpect(status().isUnauthorized());
