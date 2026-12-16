@@ -48,6 +48,29 @@ describe('FunctionService', () => {
       http.verify();
     });
 
+    it('checkFunction passes functionId when editing and exposes ticketsSold', () => {
+      const { service, http } = setup();
+      const body = { movieId: 1, roomId: 2, startTime: '2026-12-20T20:00:00', price: 4200, functionId: 7 };
+      let result: unknown;
+      service.checkFunction(body).subscribe(r => (result = r));
+      const req = http.expectOne(`${environment.apiUrl}/functions/check`);
+      expect(req.request.body).toEqual(body);
+      req.flush({ endTime: '2026-12-20T22:30:00', errors: [], ticketsSold: 4 });
+      expect(result).toEqual({ endTime: '2026-12-20T22:30:00', errors: [], ticketsSold: 4 });
+      http.verify();
+    });
+
+    it('updateFunction sends PUT /functions/{id} with the body', () => {
+      const { service, http } = setup();
+      const body = { movieId: 1, roomId: 2, startTime: '2026-12-20T20:00:00', price: 4200 };
+      service.updateFunction(7, body).subscribe();
+      const req = http.expectOne(`${environment.apiUrl}/functions/7`);
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual(body);
+      req.flush({});
+      http.verify();
+    });
+
     it('deleteFunction sends DELETE /functions/{id}', () => {
       const { service, http } = setup();
       service.deleteFunction(9).subscribe();

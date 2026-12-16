@@ -17,7 +17,7 @@
   @if (formOpen()) {
   <div class="card" id="function-form-panel">
     @if (step() === 'form') {
-      <h2 class="card-title">Nueva función</h2>
+      <h2 class="card-title">{{ editing() ? 'Editar función' : 'Nueva función' }}</h2>
       @if (optionsError()) {
         <p class="alert alert-error">No pudimos cargar películas y salas.</p>
       }
@@ -56,8 +56,24 @@
         </div>
       </form>
     } @else {
-      <h2 class="card-title">Revisá los datos antes de publicar</h2>
+      <h2 class="card-title">{{ editing() ? 'Revisá los cambios antes de guardar' : 'Revisá los datos antes de publicar' }}</h2>
       <div class="summary">
+        @if (editing()) {
+        <dl class="diff">
+          @for (d of diff(); track d.key) {
+            <dt>{{ d.label }}</dt>
+            <dd [class]="'diff-' + d.key" [class.changed]="d.changed">
+              @if (d.changed) {
+                <span class="diff-before">{{ d.before }}</span> → <strong class="diff-after">{{ d.after }}</strong>
+              } @else {
+                {{ d.after }}
+              }
+            </dd>
+          }
+          <dt>Fin estimado</dt>
+          <dd class="end-time">{{ check() ? formatDate(check()!.endTime) : '' }}</dd>
+        </dl>
+        } @else {
         <dl>
           <dt>Película</dt>
           <dd>{{ selectedMovie()?.title }} ({{ selectedMovie()?.lengthMin }} min)</dd>
@@ -70,19 +86,32 @@
           <dt>Precio</dt>
           <dd>{{ formatPrice(price() ?? 0) }}</dd>
         </dl>
+        }
       </div>
+
+      @if (editing() && ticketsSold() > 0) {
+        <p class="alert sold-note">Esta función ya tiene {{ ticketsSold() }} {{ ticketsSold() === 1 ? 'entrada vendida' : 'entradas vendidas' }}: solo se puede modificar el precio. Las entradas ya vendidas conservan el precio que pagaron.</p>
+      }
+      @if (editing() && priceChanged()) {
+        <p class="alert price-note">El nuevo precio vale solo para las compras que se hagan desde ahora.</p>
+      }
+      @if (editing() && !hasChanges()) {
+        <p class="alert no-changes">No hay cambios para guardar.</p>
+      }
 
       @if (check()?.errors?.length) {
         <div class="alert alert-error check-errors" role="alert">
-          <strong>No se puede publicar:</strong>
+          <strong>{{ editing() ? 'No se pueden guardar los cambios:' : 'No se puede publicar:' }}</strong>
           <ul>
             @for (e of check()!.errors; track e) {
               <li>{{ e }}</li>
             }
           </ul>
         </div>
-      } @else {
-        <p class="alert publish-notice">Al confirmar, la función se publica y los clientes podrán comprar entradas.</p>
+      } @else if (!editing() || hasChanges()) {
+        @if (!editing()) {
+          <p class="alert publish-notice">Al confirmar, la función se publica y los clientes podrán comprar entradas.</p>
+        }
         <label class="confirm-check">
           <input type="checkbox" [checked]="confirmed()" [disabled]="publishing()" (change)="confirmed.set($any($event.target).checked)" />
           Revisé los datos y son correctos
@@ -96,7 +125,7 @@
       <div class="form-actions">
         <button type="button" class="btn btn-secondary btn-back" [disabled]="publishing()" (click)="backToEdit()">Volver a editar</button>
         <button type="button" class="btn btn-primary btn-publish" [disabled]="!canPublish()" (click)="publish()">
-          {{ publishing() ? 'Publicando…' : 'Confirmar y publicar' }}
+          {{ editing() ? (publishing() ? 'Guardando…' : 'Confirmar y guardar cambios') : (publishing() ? 'Publicando…' : 'Confirmar y publicar') }}
         </button>
       </div>
     }
@@ -137,6 +166,9 @@
                   <button type="button" class="btn btn-primary btn-confirm-yes" [disabled]="deletingId() !== null" (click)="confirmDelete(f.id)">Sí</button>
                   <button type="button" class="btn btn-secondary btn-confirm-no" [disabled]="deletingId() !== null" (click)="cancelDelete()">No</button>
                 } @else {
+                  @if (isUpcoming(f)) {
+                    <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || publishing() || checking()" (click)="startEdit(f)">Editar</button>
+                  }
                   <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null" (click)="askDelete(f.id)">Eliminar</button>
                 }
               </td>
