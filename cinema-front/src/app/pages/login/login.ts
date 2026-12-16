@@ -26,6 +26,7 @@ export class LoginComponent {
   expired = signal(this.route.snapshot.queryParamMap.get('expired') === '1');
 
   submit() {
+    if (this.loading()) return;
     this.loading.set(true);
     this.error.set(null);
     this.auth.login({ email: this.email.trim(), password: this.password }).subscribe({

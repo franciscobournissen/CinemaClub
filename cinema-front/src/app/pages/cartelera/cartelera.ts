@@ -7,11 +7,12 @@ import { Movie } from '../../models/movie.model';
 import { CinemaFunction } from '../../models/cinema-function.model';
 import { NOW, isUpcoming } from '../../utils/function-time';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
+import { PricePipe } from '../../pipes/price.pipe';
 
 @Component({
   selector: 'app-cartelera',
   standalone: true,
-  imports: [DatePipe, RouterLink, RoomLabelPipe],
+  imports: [DatePipe, RouterLink, RoomLabelPipe, PricePipe],
   templateUrl: './cartelera.html',
   styleUrls: ['./cartelera.css']
 })

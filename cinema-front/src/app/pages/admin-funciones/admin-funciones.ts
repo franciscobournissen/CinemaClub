@@ -9,6 +9,7 @@ import { CinemaRoom } from '../../models/cinema-room.model';
 import { Movie } from '../../models/movie.model';
 import { FunctionCheckResponse } from '../../models/function-check.model';
 import { extractErrorMessage } from '../../models/api-error.model';
+import { formatPrice } from '../../utils/price';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 
 function pad(n: number) {
@@ -109,7 +110,7 @@ export class AdminFuncionesComponent implements OnInit {
   }
 
   formatPrice(price: number) {
-    return '$' + price.toLocaleString('es-AR');
+    return formatPrice(price);
   }
 
   formatDate(iso: string) {

@@ -26,6 +26,7 @@ export class RegistroComponent {
   error = signal<string | null>(null);
 
   submit() {
+    if (this.loading()) return;
     this.loading.set(true);
     this.error.set(null);
     this.auth.register({ name: this.name.trim(), email: this.email.trim(), password: this.password }).subscribe({
