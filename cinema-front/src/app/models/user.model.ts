@@ -17,6 +17,6 @@ export interface UserCreateRequest {
 export interface UserUpdateRequest {
   name: string;
   email: string;
-  role: Role;
+  role?: Role;
   newPassword?: string;
 }

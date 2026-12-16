@@ -56,10 +56,8 @@ export class UsuariosComponent implements OnInit {
 
   passwordValid = computed(() => {
     const p = this.password();
-    if (this.editing()) {
-      return p === '' || (p.length >= this.minPassword && UsuariosComponent.byteLength(p) <= this.maxPassword);
-    }
-    return p.length >= this.minPassword && UsuariosComponent.byteLength(p) <= this.maxPassword;
+    if (this.editing() && p === '') return true;
+    return p.trim() !== '' && p.length >= this.minPassword && UsuariosComponent.byteLength(p) <= this.maxPassword;
   });
 
   valid = computed(() => {
@@ -78,7 +76,7 @@ export class UsuariosComponent implements OnInit {
     if (this.name().trim() !== u.name) lines.push(`Nombre: ${u.name} → ${this.name().trim()}`);
     if (this.email().trim() !== u.email) lines.push(`Email: ${u.email} → ${this.email().trim()}`);
     if (this.role() !== u.role) lines.push(`Rol: ${this.roleLabel(u.role)} → ${this.roleLabel(this.role())}`);
-    if (this.password() !== '') lines.push('Se cambiará la contraseña.');
+    if (this.password() !== '' && this.passwordValid()) lines.push('Se cambiará la contraseña.');
     return lines;
   });
 
@@ -218,10 +216,10 @@ export class UsuariosComponent implements OnInit {
     if (!current || this.saving()) return;
     const body: UserUpdateRequest = {
       name: this.name().trim(),
-      email: this.email().trim(),
-      role: this.role()
+      email: this.email().trim()
     };
-    if (this.password() !== '') body.newPassword = this.password();
+    if (this.role() !== current.role) body.role = this.role();
+    if (this.password() !== '' && this.passwordValid()) body.newPassword = this.password();
     this.saving.set(true);
     this.formError.set(null);
     this.userService.updateUser(current.id, body).subscribe({

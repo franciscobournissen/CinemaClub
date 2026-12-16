@@ -32,6 +32,9 @@ final class UserRules {
     }
 
     static void validatePassword(String password) {
+        if (password != null && password.isBlank() && !password.isEmpty()) {
+            throw new IllegalArgumentException("La contraseña no puede estar en blanco.");
+        }
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
             throw new IllegalArgumentException(
                     "La contraseña debe tener al menos " + MIN_PASSWORD_LENGTH + " caracteres.");

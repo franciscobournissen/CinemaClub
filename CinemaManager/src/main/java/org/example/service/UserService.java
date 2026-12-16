@@ -43,7 +43,7 @@ public class UserService {
         UserRules.validateNameAndEmail(name, email);
         UserRules.validatePassword(password);
         UserRules.validateLengths(name, email, password);
-        if (userRepository.existsByEmail(email)) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new IllegalStateException(UserRules.DUPLICATE_EMAIL);
         }
 
@@ -72,7 +72,7 @@ public class UserService {
         String name = UserRules.normalizeName(request.name());
         String email = UserRules.normalizeEmail(request.email());
         String newPassword = request.newPassword();
-        boolean changePassword = newPassword != null && !newPassword.isBlank();
+        boolean changePassword = newPassword != null && !newPassword.isEmpty();
 
         UserRules.validateNameAndEmail(name, email);
         if (changePassword) {
@@ -93,8 +93,7 @@ public class UserService {
         }
         boolean emailChanges = !email.equals(user.getEmail());
         if (emailChanges) {
-            Optional<User> other = userRepository.findByEmailIgnoreCase(email);
-            if (other.isPresent() && !other.get().getId().equals(user.getId())) {
+            if (userRepository.existsByEmailIgnoreCaseAndIdNot(email, user.getId())) {
                 throw new IllegalStateException(UserRules.DUPLICATE_EMAIL);
             }
         }

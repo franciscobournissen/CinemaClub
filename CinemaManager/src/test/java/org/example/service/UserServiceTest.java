@@ -94,7 +94,7 @@ class UserServiceTest {
 
     @Test
     void create_duplicateEmailIs409AndNothingSaved() {
-        when(users.existsByEmail("ana@example.com")).thenReturn(true);
+        when(users.existsByEmailIgnoreCase("ana@example.com")).thenReturn(true);
         IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> service.create(new UserCreateRequest("Ana", "ANA@example.com", "secreta1", null), 1L));
         assertEquals("Ya existe una cuenta con ese email.", e.getMessage());
@@ -128,6 +128,17 @@ class UserServiceTest {
     }
 
     @Test
+    void create_blankPasswordRejected() {
+        for (String blank : new String[]{"      ", "\t\t\t\t\t\t\t", ""}) {
+            String expected = blank.isEmpty() ? "La contraseña debe tener al menos 6 caracteres."
+                    : "La contraseña no puede estar en blanco.";
+            assertEquals(expected, assertThrows(IllegalArgumentException.class,
+                    () -> service.create(new UserCreateRequest("Ana", "a@a.com", blank, null), 1L)).getMessage());
+        }
+        verify(users, never()).save(any());
+    }
+
+    @Test
     void create_passwordBoundary72BytesOkAnd73Rejected() {
         assertDoesNotThrow(() -> service.create(new UserCreateRequest("Ana", "a@a.com", "a".repeat(72), null), 1L));
         assertEquals("La contraseña no puede superar los 72 bytes.", assertThrows(IllegalArgumentException.class,
@@ -156,7 +167,7 @@ class UserServiceTest {
         User u = existing(5, "viejo@a.com", Role.CLIENT);
         String oldHash = u.getPassword();
         when(users.findById(5L)).thenReturn(Optional.of(u));
-        for (String blank : new String[]{null, "", "   "}) {
+        for (String blank : new String[]{null, ""}) {
             User r = service.update(5L, new UserUpdateRequest(" Nuevo ", " NUEVO@a.com ", Role.CLIENT, blank), 1L).orElseThrow();
             assertEquals("Nuevo", r.getName());
             assertEquals("nuevo@a.com", r.getEmail());
@@ -211,7 +222,7 @@ class UserServiceTest {
     void update_emailTakenByAnotherUserIs409() {
         User u = existing(5, "a@a.com", Role.CLIENT);
         when(users.findById(5L)).thenReturn(Optional.of(u));
-        when(users.findByEmailIgnoreCase("otro@a.com")).thenReturn(Optional.of(existing(6, "Otro@a.com", Role.CLIENT)));
+        when(users.existsByEmailIgnoreCaseAndIdNot("otro@a.com", 5L)).thenReturn(true);
         IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> service.update(5L, new UserUpdateRequest("X", "OTRO@a.com", null, null), 1L));
         assertEquals("Ya existe una cuenta con ese email.", e.getMessage());
@@ -223,8 +234,36 @@ class UserServiceTest {
     void update_emailUniquenessIgnoresSelf() {
         User u = existing(5, "Mixto@a.com", Role.CLIENT);
         when(users.findById(5L)).thenReturn(Optional.of(u));
-        when(users.findByEmailIgnoreCase("mixto@a.com")).thenReturn(Optional.of(u));
+        when(users.existsByEmailIgnoreCaseAndIdNot(anyString(), eq(6L))).thenReturn(true);
         assertDoesNotThrow(() -> service.update(5L, new UserUpdateRequest("X", "mixto@a.com", null, null), 1L));
+        verify(users).existsByEmailIgnoreCaseAndIdNot("mixto@a.com", 5L);
+        verify(users, never()).findByEmail(any());
+    }
+
+    @Test
+    void update_blankPasswordIsRejectedButEmptyOrNullKeepsCurrent() {
+        User u = existing(5, "a@a.com", Role.CLIENT);
+        String oldHash = u.getPassword();
+        when(users.findById(5L)).thenReturn(Optional.of(u));
+        for (String blank : new String[]{"   ", "\t\n ", "          "}) {
+            assertEquals("La contraseña no puede estar en blanco.", assertThrows(IllegalArgumentException.class,
+                    () -> service.update(5L, new UserUpdateRequest("Nuevo", "a@a.com", null, blank), 1L)).getMessage());
+        }
+        assertEquals(oldHash, u.getPassword());
+        assertEquals("Nombre 5", u.getName());
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void update_duplicateInDifferentCaseOfAnotherUserRejected_ownEmailCaseChangeAccepted() {
+        User u = existing(5, "a@a.com", Role.CLIENT);
+        when(users.findById(5L)).thenReturn(Optional.of(u));
+        when(users.existsByEmailIgnoreCaseAndIdNot("legacy@mixed.com", 5L)).thenReturn(true);
+        assertEquals("Ya existe una cuenta con ese email.", assertThrows(IllegalStateException.class,
+                () -> service.update(5L, new UserUpdateRequest("X", "Legacy@Mixed.com", null, null), 1L)).getMessage());
+        verify(users, never()).save(any());
+        assertDoesNotThrow(() -> service.update(5L, new UserUpdateRequest("X", "A@A.com", null, null), 1L));
+        verify(users, never()).findByEmail(any());
     }
 
     @Test

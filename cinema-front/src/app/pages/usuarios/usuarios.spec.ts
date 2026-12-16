@@ -245,7 +245,9 @@ describe('UsuariosComponent', () => {
     cmp.submit(); fixture.detectChanges();
     click(el, '.btn-confirm-yes'); fixture.detectChanges();
     expect(svc.updateUser).toHaveBeenCalledTimes(1);
-    expect(svc.updateUser).toHaveBeenCalledWith(1, { name: 'Otro', email: 'ana@x.com', role: 'CLIENT' });
+    expect(svc.updateUser).toHaveBeenCalledWith(1, { name: 'Otro', email: 'ana@x.com' });
+    expect('role' in svc.updateUser.mock.calls[0][1]).toBe(false);
+    expect('newPassword' in svc.updateUser.mock.calls[0][1]).toBe(false);
     expect(dialog(el)).toBeNull();
     expect(el.querySelector('#user-form-panel')).toBeNull();
     expect(el.querySelector('.alert-success')?.textContent).toContain('Usuario actualizado.');
@@ -258,8 +260,32 @@ describe('UsuariosComponent', () => {
     cmp.password.set('nueva123'); fixture.detectChanges();
     cmp.submit(); fixture.detectChanges();
     click(el, '.btn-confirm-yes');
-    expect(svc.updateUser).toHaveBeenCalledWith(1, { name: 'Ana', email: 'ana@x.com', role: 'CLIENT', newPassword: 'nueva123' });
+    expect(svc.updateUser).toHaveBeenCalledWith(1, { name: 'Ana', email: 'ana@x.com', newPassword: 'nueva123' });
   });
+
+  it('sends role only when it differs from the role the form was opened with', () => {
+    const { cmp, svc, fixture, el } = setup({ updateUser: vi.fn(() => of(ana)) });
+    click(el, '.btn-edit'); fixture.detectChanges();
+    cmp.onRoleChange('ADMIN'); fixture.detectChanges();
+    cmp.submit(); fixture.detectChanges();
+    click(el, '.btn-confirm-yes');
+    expect(svc.updateUser).toHaveBeenCalledWith(1, { name: 'Ana', email: 'ana@x.com', role: 'ADMIN' });
+  });
+
+  it('whitespace-only password is invalid in create and edit and never offers a password change', () => {
+    const { cmp, fixture, el } = setup();
+    click(el, '.btn-new'); fixture.detectChanges();
+    fillValid(cmp); cmp.password.set('        '); fixture.detectChanges();
+    expect(cmp.valid()).toBe(false);
+    cmp.cancelForm();
+    click(el, '.btn-edit'); fixture.detectChanges();
+    cmp.password.set('        '); fixture.detectChanges();
+    expect(cmp.valid()).toBe(false);
+    expect(cmp.changes()).not.toContain('Se cambiará la contraseña.');
+    cmp.password.set(''); expect(cmp.valid()).toBe(true);
+    cmp.password.set('nueva123'); expect(cmp.changes()).toContain('Se cambiará la contraseña.');
+  });
+
 
   it('update error closes the dialog, keeps the form and shows the message', () => {
     const err = new HttpErrorResponse({ status: 409, error: { error: 'Ya existe una cuenta con ese email.' } });

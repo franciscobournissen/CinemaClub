@@ -37,7 +37,7 @@
         <button type="button" class="btn btn-secondary btn-toggle-password" (click)="showPassword.set(!showPassword())">
           {{ showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña' }}
         </button>
-        <span class="hint">Entre {{ minPassword }} y {{ maxPassword }} caracteres.</span>
+        <span class="hint">Entre {{ minPassword }} y {{ maxPassword }} caracteres. La contraseña no puede estar en blanco.</span>
       </div>
       <div class="field">
         <label for="user-role">Rol</label>
