@@ -71,13 +71,20 @@
   border-radius: var(--radius-sm);
 }
 
+/* Pantalla + butacas forman un bloque del ancho de las butacas, centrado dentro del recuadro.
+   Con margin-inline:auto un bloque más ancho que el recuadro no se centra y se desplaza desde la
+   izquierda, así que el scroll horizontal de salas muy anchas sigue siendo alcanzable. */
+.seat-stage {
+  width: max-content;
+  margin-inline: auto;
+}
+
 .seat-screen {
   text-align: center;
   font-size: 0.7rem;
   color: var(--color-text-muted);
   border-bottom: 3px solid var(--color-border);
   margin-bottom: var(--space-sm);
-  min-width: max-content;
 }
 
 .seat-map {
