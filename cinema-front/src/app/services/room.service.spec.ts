@@ -43,6 +43,18 @@ describe('RoomService', () => {
     http.verify();
   });
 
+  it('getImpact GETs /rooms/:id/impact', () => {
+    const { service, http } = setup();
+    let res: unknown;
+    service.getImpact(4).subscribe(r => (res = r));
+    const req = http.expectOne(`${environment.apiUrl}/rooms/4/impact`);
+    expect(req.request.method).toBe('GET');
+    const impact = { functions: 2, upcomingFunctions: 1, ticketsSold: 3, upcomingTicketsSold: 1 };
+    req.flush(impact);
+    expect(res).toEqual(impact);
+    http.verify();
+  });
+
   it('deleteRoom DELETEs /rooms/:id', () => {
     const { service, http } = setup();
     service.deleteRoom(4).subscribe();

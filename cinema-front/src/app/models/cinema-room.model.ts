@@ -18,6 +18,14 @@ export interface NewRoom {
     disabledSeats?: SeatPosition[];
 }
 
+/** Impacto de borrar una sala (funciones y entradas que se eliminan en cascada). */
+export interface RoomImpact {
+    functions: number;
+    upcomingFunctions: number;
+    ticketsSold: number;
+    upcomingTicketsSold: number;
+}
+
 export const MAX_ROWS = 30;
 export const MAX_COLS = 40;
 export const MAX_NAME = 50;

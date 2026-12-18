@@ -9,11 +9,12 @@ const s1 = { id: 1, name: 'Sala 1', totalRows: 8, totalCols: 10 };
 const s2 = { id: 2, name: 'Sala 2', totalRows: 5, totalCols: 6 };
 
 describe('AdminSalas DOM', () => {
-  it('renders rows, the delete modal and a 409 message', () => {
-    const msg = 'No se puede eliminar la sala: tiene funciones programadas.';
-    const deleteRoom = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 409, error: { error: msg } })));
+  it('renders rows, the delete modal with impact and a server error message', () => {
+    const msg = 'Error del servidor.';
+    const deleteRoom = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500, error: { error: msg } })));
+    const getImpact = vi.fn(() => of({ functions: 2, upcomingFunctions: 1, ticketsSold: 3, upcomingTicketsSold: 1 }));
     TestBed.configureTestingModule({
-      providers: [{ provide: RoomService, useValue: { getRooms: () => of([s1, s2]), deleteRoom } }]
+      providers: [{ provide: RoomService, useValue: { getRooms: () => of([s1, s2]), deleteRoom, getImpact } }]
     });
     const fixture = TestBed.createComponent(AdminSalasComponent);
     fixture.detectChanges();
@@ -25,6 +26,12 @@ describe('AdminSalas DOM', () => {
     el.querySelector<HTMLButtonElement>('.btn-delete')!.click();
     fixture.detectChanges();
     expect(el.querySelector('[role=alertdialog]')!.textContent).toContain('¿Eliminar sala?');
+    expect(getImpact).toHaveBeenCalledWith(1);
+    const w = el.querySelector('.impact-warning')!;
+    expect(w.getAttribute('role')).toBe('alert');
+    expect(w.classList.contains('tone-danger')).toBe(true);
+    expect(w.textContent).toContain('¡Atención! Esta sala tiene 2 funciones programadas');
+    expect(el.querySelector('.delete-question')!.textContent).toContain('¿Desea eliminarla?');
     expect(el.querySelector('.btn-confirm-yes')!.textContent!.trim()).toBe('Sí, eliminar');
     expect(el.querySelector('.btn-confirm-no')!.textContent!.trim()).toBe('Cancelar');
 
