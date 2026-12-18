@@ -5,8 +5,8 @@ import { of, throwError } from 'rxjs';
 import { AdminPeliculasComponent } from './admin-peliculas';
 import { MovieService } from '../../services/movie.service';
 
-const dune = { id: 1, title: 'Dune', lengthMin: 155, genre: 'Ciencia ficción', classification: 'ATP' };
-const alien = { id: 2, title: 'Alien', lengthMin: 117, genre: 'Terror', classification: '+18' };
+const dune = { id: 1, title: 'Dune', lengthMin: 155, genres: ['Ciencia ficción', 'Aventura'], classification: 'ATP' };
+const alien = { id: 2, title: 'Alien', lengthMin: 117, genres: ['Terror'], classification: '+18' };
 
 function setup(overrides: Record<string, unknown> = {}, open = true) {
   const svc = {
@@ -31,6 +31,7 @@ describe('AdminPeliculasComponent', () => {
     expect(rows(el)).toHaveLength(2);
     expect(rows(el)[0]).toContain('Dune');
     expect(rows(el)[0]).toContain('155 min');
+    expect(rows(el)[0]).toContain('Ciencia ficción · Aventura');
   });
 
   it('shows the empty state', () => {
@@ -49,7 +50,7 @@ describe('AdminPeliculasComponent', () => {
     const btn = el.querySelector('button[type=submit]') as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     cmp.title.set('X');
-    cmp.genre.set('Drama');
+    cmp.genres.set(['Drama']);
     cmp.lengthMin.set(9);
     fixture.detectChanges();
     expect(btn.disabled).toBe(true);
@@ -61,14 +62,14 @@ describe('AdminPeliculasComponent', () => {
   });
 
   it('creating adds the movie and clears the form', () => {
-    const created = { id: 3, title: 'Heat', lengthMin: 170, genre: 'Acción', classification: 'ATP' };
+    const created = { id: 3, title: 'Heat', lengthMin: 170, genres: ['Acción'], classification: 'ATP' };
     const { cmp, svc, el, fixture } = setup({ createMovie: vi.fn(() => of(created)) });
     cmp.title.set(' Heat ');
-    cmp.genre.set('Acción');
+    cmp.genres.set(['Acción']);
     cmp.lengthMin.set(170);
     cmp.create();
     fixture.detectChanges();
-    expect(svc.createMovie).toHaveBeenCalledWith({ title: 'Heat', genre: 'Acción', lengthMin: 170, classification: 'ATP' });
+    expect(svc.createMovie).toHaveBeenCalledWith({ title: 'Heat', genres: ['Acción'], lengthMin: 170, classification: 'ATP' });
     expect(rows(el)).toHaveLength(3);
     expect(cmp.title()).toBe('');
     expect(cmp.lengthMin()).toBeNull();
@@ -79,7 +80,7 @@ describe('AdminPeliculasComponent', () => {
     const err = new HttpErrorResponse({ status: 400, error: 'Título inválido' });
     const { cmp, el, fixture } = setup({ createMovie: vi.fn(() => throwError(() => err)) });
     cmp.title.set('A');
-    cmp.genre.set('B');
+    cmp.genres.set(['B']);
     cmp.lengthMin.set(20);
     cmp.create();
     fixture.detectChanges();
@@ -184,22 +185,23 @@ describe('AdminPeliculasComponent', () => {
 
     it('Cancelar closes the form and resets its values', () => {
       const { cmp, el, fixture } = setup();
-      cmp.title.set('X'); cmp.genre.set('Drama'); cmp.lengthMin.set(50); cmp.description.set('d');
+      cmp.title.set('X'); cmp.genres.set(['Drama']); cmp.lengthMin.set(50); cmp.description.set('d');
       fixture.detectChanges();
       (el.querySelector('.btn-cancel-form') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(el.querySelector('form')).toBeNull();
       expect(cmp.title()).toBe('');
-      expect(cmp.genre()).toBe('');
+      expect(cmp.genres()).toEqual([]);
+      expect(cmp.genreInput()).toBe('');
       expect(cmp.lengthMin()).toBeNull();
       expect(cmp.description()).toBe('');
       expect(el.querySelector('.btn-new')).not.toBeNull();
     });
 
     it('a successful create closes the form and keeps the success message', () => {
-      const created = { id: 3, title: 'Heat', lengthMin: 170, genre: 'Acción', classification: 'ATP' };
+      const created = { id: 3, title: 'Heat', lengthMin: 170, genres: ['Acción'], classification: 'ATP' };
       const { cmp, el, fixture } = setup({ createMovie: vi.fn(() => of(created)) });
-      cmp.title.set('Heat'); cmp.genre.set('Acción'); cmp.lengthMin.set(170);
+      cmp.title.set('Heat'); cmp.genres.set(['Acción']); cmp.lengthMin.set(170);
       cmp.create();
       fixture.detectChanges();
       expect(el.querySelector('form')).toBeNull();
@@ -209,7 +211,7 @@ describe('AdminPeliculasComponent', () => {
     it('keeps the form open when creating fails', () => {
       const err = new HttpErrorResponse({ status: 400, error: 'Título inválido' });
       const { cmp, el, fixture } = setup({ createMovie: vi.fn(() => throwError(() => err)) });
-      cmp.title.set('A'); cmp.genre.set('B'); cmp.lengthMin.set(20);
+      cmp.title.set('A'); cmp.genres.set(['B']); cmp.lengthMin.set(20);
       cmp.create();
       fixture.detectChanges();
       expect(el.querySelector('form')).not.toBeNull();
@@ -219,6 +221,162 @@ describe('AdminPeliculasComponent', () => {
       const { el } = setup();
       const box = el.querySelector('form .form-actions')!;
       expect(box.querySelectorAll('button')).toHaveLength(2);
+    });
+  });
+
+  describe('genres chips input', () => {
+    const input = (el: HTMLElement) => el.querySelector('#movie-genre') as HTMLInputElement;
+    const type = (el: HTMLElement, fixture: { detectChanges(): void }, v: string) => {
+      const i = input(el); i.value = v; i.dispatchEvent(new Event('input')); fixture.detectChanges();
+    };
+    const key = (el: HTMLElement, fixture: { detectChanges(): void }, k: string) => {
+      input(el).dispatchEvent(new KeyboardEvent('keydown', { key: k, cancelable: true })); fixture.detectChanges();
+    };
+    const chips = (el: HTMLElement) => Array.from(el.querySelectorAll('.genre-chip span')).map(c => c.textContent);
+    const hint = (el: HTMLElement) => el.querySelector('.genre-count')!.textContent!.replace(/\s+/g, ' ').trim();
+
+    it('is labelled "Géneros" and starts with "0 de 5 géneros" and no chips', () => {
+      const { el } = setup();
+      expect(el.querySelector('label[for=movie-genre]')!.textContent).toContain('Géneros');
+      expect(hint(el)).toBe('0 de 5 géneros');
+      expect(chips(el)).toEqual([]);
+      expect(el.querySelectorAll('#genre-options option').length).toBe(12);
+    });
+
+    it('adds with Enter, comma and the Agregar button, in order', () => {
+      const { el, fixture, cmp } = setup();
+      type(el, fixture, 'Acción'); key(el, fixture, 'Enter');
+      type(el, fixture, 'Drama,');
+      type(el, fixture, 'Comedia');
+      (el.querySelector('.btn-add-genre') as HTMLButtonElement).click(); fixture.detectChanges();
+      expect(chips(el)).toEqual(['Acción', 'Drama', 'Comedia']);
+      expect(cmp.genreInput()).toBe('');
+      expect(hint(el)).toBe('3 de 5 géneros');
+      expect(el.querySelector('ul.genre-chips')).not.toBeNull();
+    });
+
+    it('Enter does not submit the form', () => {
+      const { el, fixture, cmp, svc } = setup();
+      cmp.title.set('X'); cmp.lengthMin.set(50);
+      type(el, fixture, 'Drama');
+      const ev = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+      input(el).dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(true);
+      expect(svc.createMovie).not.toHaveBeenCalled();
+    });
+
+    it('ignores duplicates case-insensitively with a hint, and blanks', () => {
+      const { el, fixture } = setup();
+      type(el, fixture, 'Acción'); key(el, fixture, 'Enter');
+      type(el, fixture, ' acción '); key(el, fixture, 'Enter');
+      expect(chips(el)).toEqual(['Acción']);
+      expect(hint(el)).toContain('ya está agregado');
+      type(el, fixture, '   '); key(el, fixture, 'Enter');
+      expect(chips(el)).toEqual(['Acción']);
+      expect(hint(el)).toBe('1 de 5 géneros');
+    });
+
+    it('blocks the 6th genre and disables adding', () => {
+      const { el, fixture, cmp } = setup();
+      for (const g of ['A', 'B', 'C', 'D', 'E']) { type(el, fixture, g); key(el, fixture, 'Enter'); }
+      expect(chips(el)).toHaveLength(5);
+      expect(hint(el)).toContain('Máximo 5 géneros');
+      expect(input(el).disabled).toBe(true);
+      expect((el.querySelector('.btn-add-genre') as HTMLButtonElement).disabled).toBe(true);
+      expect(cmp.addGenre('F')).toBe(false);
+      expect(cmp.genres()).toHaveLength(5);
+    });
+
+    it('rejects genres longer than 50 chars and accepts exactly 50', () => {
+      const { cmp } = setup();
+      expect(cmp.addGenre('x'.repeat(51))).toBe(false);
+      expect(cmp.genres()).toEqual([]);
+      expect(cmp.genreHint()).toContain('50');
+      expect(cmp.addGenre('y'.repeat(50))).toBe(true);
+      expect(cmp.genres()).toEqual(['y'.repeat(50)]);
+    });
+
+    it('removes with × (aria-label) and with Backspace on an empty input', () => {
+      const { el, fixture } = setup();
+      for (const g of ['A', 'B', 'C']) { type(el, fixture, g); key(el, fixture, 'Enter'); }
+      const x = el.querySelectorAll('.chip-remove');
+      expect(x[1].getAttribute('aria-label')).toBe('Quitar género B');
+      (x[1] as HTMLButtonElement).click(); fixture.detectChanges();
+      expect(chips(el)).toEqual(['A', 'C']);
+      type(el, fixture, 'zz'); key(el, fixture, 'Backspace');
+      expect(chips(el)).toEqual(['A', 'C']);
+      type(el, fixture, ''); key(el, fixture, 'Backspace');
+      expect(chips(el)).toEqual(['A']);
+    });
+
+    it('is invalid with no chips and enabled with one', () => {
+      const { el, fixture, cmp } = setup();
+      cmp.title.set('X'); cmp.lengthMin.set(50); fixture.detectChanges();
+      const btn = el.querySelector('button[type=submit]') as HTMLButtonElement;
+      expect(btn.disabled).toBe(true);
+      type(el, fixture, 'Drama'); key(el, fixture, 'Enter');
+      expect(btn.disabled).toBe(false);
+      (el.querySelector('.chip-remove') as HTMLButtonElement).click(); fixture.detectChanges();
+      expect(btn.disabled).toBe(true);
+    });
+
+    it('auto-adds pending text on submit and sends genres in order', () => {
+      const created = { id: 3, title: 'Heat', lengthMin: 170, genres: ['Acción', 'Drama'], classification: 'ATP' };
+      const { el, fixture, cmp, svc } = setup({ createMovie: vi.fn(() => of(created)) });
+      cmp.title.set('Heat'); cmp.lengthMin.set(170);
+      type(el, fixture, 'Acción'); key(el, fixture, 'Enter');
+      type(el, fixture, 'Drama');
+      cmp.create(); fixture.detectChanges();
+      expect(svc.createMovie).toHaveBeenCalledWith({ title: 'Heat', genres: ['Acción', 'Drama'], lengthMin: 170, classification: 'ATP' });
+      expect(cmp.genres()).toEqual([]);
+      expect(cmp.genreInput()).toBe('');
+    });
+
+    it('typing a single genre and pressing Crear works', () => {
+      const created = { id: 3, title: 'Heat', lengthMin: 170, genres: ['Drama'], classification: 'ATP' };
+      const { el, fixture, cmp, svc } = setup({ createMovie: vi.fn(() => of(created)) });
+      cmp.title.set('Heat'); cmp.lengthMin.set(170);
+      type(el, fixture, 'Drama');
+      (el.querySelector('button[type=submit]') as HTMLButtonElement).click(); fixture.detectChanges();
+      expect(svc.createMovie).toHaveBeenCalledOnce();
+      expect(svc.createMovie.mock.calls[0][0].genres).toEqual(['Drama']);
+    });
+
+    it('does not submit when the pending text cannot be added (max reached)', () => {
+      const { cmp, svc } = setup();
+      cmp.title.set('Heat'); cmp.lengthMin.set(170);
+      cmp.genres.set(['A', 'B', 'C', 'D', 'E']); cmp.genreInput.set('F');
+      cmp.create();
+      expect(svc.createMovie).not.toHaveBeenCalled();
+    });
+
+    it('keeps chips when the backend rejects, showing its message', () => {
+      const err = new HttpErrorResponse({ status: 400, error: { error: 'Máximo 5 géneros por película' } });
+      const { el, fixture, cmp } = setup({ createMovie: vi.fn(() => throwError(() => err)) });
+      cmp.title.set('Heat'); cmp.lengthMin.set(170); cmp.genres.set(['A', 'B']);
+      cmp.create(); fixture.detectChanges();
+      expect(el.querySelector('.alert-error')?.textContent).toContain('Máximo 5 géneros por película');
+      expect(cmp.genres()).toEqual(['A', 'B']);
+    });
+
+    it('Cancelar clears chips and pending text', () => {
+      const { el, fixture, cmp } = setup();
+      type(el, fixture, 'A'); key(el, fixture, 'Enter'); type(el, fixture, 'pend');
+      (el.querySelector('.btn-cancel-form') as HTMLButtonElement).click(); fixture.detectChanges();
+      expect(cmp.genres()).toEqual([]);
+      expect(cmp.genreInput()).toBe('');
+      cmp.openForm(); fixture.detectChanges();
+      expect(chips(el)).toEqual([]);
+    });
+
+    it('shows the +18 notice when a chip is Terror (any case)', () => {
+      const { el, fixture } = setup();
+      expect(el.querySelector('.horror-notice')!.textContent!.trim()).toBe('');
+      expect(el.textContent).toContain('Terror se marca como +18 automáticamente');
+      type(el, fixture, 'tERROR'); key(el, fixture, 'Enter');
+      expect(el.querySelector('.horror-notice')!.textContent).toContain('+18');
+      (el.querySelector('.chip-remove') as HTMLButtonElement).click(); fixture.detectChanges();
+      expect(el.querySelector('.horror-notice')!.textContent!.trim()).toBe('');
     });
   });
 });

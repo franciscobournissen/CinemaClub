@@ -5,7 +5,11 @@ import org.example.repository.CinemaFunctionRepository;
 import org.example.repository.MovieRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -42,10 +46,7 @@ public class MovieService {
         if (title.length() > 100) {
             throw new IllegalArgumentException("El título no puede superar los 100 caracteres.");
         }
-        if (movie.getGenre() == null || movie.getGenre().isBlank()) {
-            throw new IllegalArgumentException("El género es obligatorio.");
-        }
-        String genre = movie.getGenre().trim();
+        List<String> genres = normalizeGenres(movie);
 
         if (movie.getLengthMin() < 10) {
             throw new IllegalArgumentException("Una película no puede durar menos de 10 minutos.");
@@ -57,14 +58,41 @@ public class MovieService {
         }
 
         movie.setTitle(title);
-        movie.setGenre(genre);
-        if ("Terror".equalsIgnoreCase(genre)) {
+        movie.setGenres(genres);
+        if (genres.stream().anyMatch("Terror"::equalsIgnoreCase)) {
             movie.setClassification("+18");
         } else {
             movie.setClassification(classification.isEmpty() ? "ATP" : classification);
         }
 
         return repository.save(movie);
+    }
+
+    private static List<String> normalizeGenres(Movie movie) {
+        List<String> raw;
+        if (movie.hasGenresList()) {
+            raw = movie.getGenres();
+        } else if (movie.legacyGenreInput() != null) {
+            raw = List.of(movie.legacyGenreInput());
+        } else {
+            raw = List.of();
+        }
+        Map<String, String> unique = new LinkedHashMap<>();
+        for (String g : raw) {
+            if (g == null || g.isBlank()) continue;
+            String t = g.trim();
+            if (t.length() > 50) {
+                throw new IllegalArgumentException("Cada género puede tener hasta 50 caracteres.");
+            }
+            unique.putIfAbsent(t.toLowerCase(Locale.ROOT), t);
+        }
+        if (unique.isEmpty()) {
+            throw new IllegalArgumentException("Elegí al menos un género.");
+        }
+        if (unique.size() > 5) {
+            throw new IllegalArgumentException("Una película puede tener hasta 5 géneros.");
+        }
+        return new ArrayList<>(unique.values());
     }
 
     public Optional<Movie> deleteMovie(Long id) {

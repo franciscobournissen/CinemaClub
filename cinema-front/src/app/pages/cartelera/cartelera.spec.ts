@@ -52,4 +52,20 @@ describe('CarteleraComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.function-price').textContent.trim()).toBe('$3.500');
   });
+
+  it('renders every genre of a movie in its card', () => {
+    const multi = { id: 9, title: 'Avengers', genres: ['Acción', 'Ciencia ficción'], lengthMin: 176, classification: '+13' } as never;
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: NOW, useValue: () => new Date('2030-01-01T10:00:00') },
+        { provide: MovieService, useValue: { getMovies: () => of([multi]) } },
+        { provide: FunctionService, useValue: { getAllFunctions: () => of([]) } }
+      ]
+    });
+    const fixture = TestBed.createComponent(CarteleraComponent);
+    fixture.detectChanges();
+    const meta = fixture.nativeElement.querySelector('.movie-meta').textContent.replace(/\s+/g, ' ').trim();
+    expect(meta).toBe('Acción · Ciencia ficción · 176 min · +13');
+  });
 });

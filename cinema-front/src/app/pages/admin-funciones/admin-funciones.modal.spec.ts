@@ -8,7 +8,7 @@ import { MovieService } from '../../services/movie.service';
 import { RoomService } from '../../services/room.service';
 import { NOW } from '../../utils/function-time';
 
-const dune = { id: 1, title: 'Dune', lengthMin: 155, genre: 'Ciencia ficción', classification: 'ATP' };
+const dune = { id: 1, title: 'Dune', lengthMin: 155, genres: ['Ciencia ficción'], classification: 'ATP' };
 const room2 = { id: 5, name: 'Sala 2', totalRows: 10, totalCols: 12 };
 const upcoming = { id: 11, movie: dune, room: room2, startTime: '2099-12-20T20:30:00', price: 3500 };
 

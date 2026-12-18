@@ -8,6 +8,7 @@ import { UserService } from '../../services/user.service';
 import { TicketService } from '../../services/ticket.service';
 
 import { Movie } from '../../models/movie.model';
+import { formatGenres } from '../../utils/genres';
 import { CinemaFunction } from '../../models/cinema-function.model';
 import { User } from '../../models/user.model';
 import { SalesSummary } from '../../models/ticket.model';
@@ -57,6 +58,7 @@ export class DashboardComponent implements OnInit {
   private now = inject(NOW);
   private destroyRef = inject(DestroyRef);
 
+  readonly genresText = formatGenres;
   movies = signal<Movie[]>([]);
   functions = signal<CinemaFunction[]>([]);
   users = signal<User[]>([]);

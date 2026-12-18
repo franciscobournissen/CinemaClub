@@ -3,6 +3,7 @@ import { Component, Injector, OnInit, afterNextRender, computed, inject, signal 
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog';
 import { MovieService } from '../../services/movie.service';
 import { CLASSIFICATIONS, Movie } from '../../models/movie.model';
+import { MAX_GENRES, MAX_GENRE_LENGTH, SUGGESTED_GENRES, formatGenres } from '../../utils/genres';
 import { extractErrorMessage } from '../../models/api-error.model';
 
 @Component({
@@ -17,7 +18,10 @@ export class AdminPeliculasComponent implements OnInit {
   private movieService = inject(MovieService);
 
   readonly classifications = CLASSIFICATIONS;
-  readonly genres = ['Acción', 'Aventura', 'Animación', 'Comedia', 'Drama', 'Ciencia ficción', 'Terror', 'Suspenso', 'Romance', 'Documental'];
+  readonly suggestedGenres = SUGGESTED_GENRES;
+  readonly maxGenres = MAX_GENRES;
+  readonly maxGenreLength = MAX_GENRE_LENGTH;
+  readonly genresText = formatGenres;
 
   private injector = inject(Injector);
 
@@ -31,7 +35,9 @@ export class AdminPeliculasComponent implements OnInit {
   loadError = signal(false);
 
   title = signal('');
-  genre = signal('');
+  genres = signal<string[]>([]);
+  genreInput = signal('');
+  genreHint = signal('');
   lengthMin = signal<number | null>(null);
   classification = signal('ATP');
   description = signal('');
@@ -49,9 +55,61 @@ export class AdminPeliculasComponent implements OnInit {
     const t = this.title().trim();
     const len = this.lengthMin();
     return t.length > 0 && t.length <= 100
-      && this.genre().trim().length > 0
+      && (this.genres().length > 0 || this.genreInput().trim().length > 0)
       && len !== null && Number.isFinite(len) && len >= 10;
   });
+
+  hasHorror = computed(() => this.genres().some(g => g.toLowerCase() === 'terror'));
+  genresFull = computed(() => this.genres().length >= MAX_GENRES);
+
+  /** Agrega el texto pendiente como género. Devuelve true si no quedó nada pendiente. */
+  addGenre(raw: string = this.genreInput()): boolean {
+    const g = raw.trim().replace(/\s+/g, ' ');
+    this.genreHint.set('');
+    if (!g) { this.genreInput.set(''); return true; }
+    if (g.length > MAX_GENRE_LENGTH) {
+      this.genreHint.set(`Cada género admite hasta ${MAX_GENRE_LENGTH} caracteres.`);
+      return false;
+    }
+    if (this.genres().some(x => x.toLowerCase() === g.toLowerCase())) {
+      this.genreHint.set(`«${g}» ya está agregado.`);
+      this.genreInput.set('');
+      return true;
+    }
+    if (this.genresFull()) {
+      this.genreHint.set(`Máximo ${MAX_GENRES} géneros.`);
+      return false;
+    }
+    this.genres.update(list => [...list, g]);
+    this.genreInput.set('');
+    return true;
+  }
+
+  removeGenre(index: number) {
+    this.genreHint.set('');
+    this.genres.update(list => list.filter((_, i) => i !== index));
+  }
+
+  onGenreInput(value: string) {
+    // Una coma escrita o pegada separa géneros.
+    if (value.includes(',')) {
+      const parts = value.split(',');
+      const rest = parts.pop() as string;
+      for (const p of parts) this.addGenre(p);
+      this.genreInput.set(rest);
+      return;
+    }
+    this.genreInput.set(value);
+  }
+
+  onGenreKeydown(event: KeyboardEvent) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      this.addGenre();
+    } else if (event.key === 'Backspace' && this.genreInput() === '' && this.genres().length > 0) {
+      this.removeGenre(this.genres().length - 1);
+    }
+  }
 
   ngOnInit() {
     this.load();
@@ -86,7 +144,9 @@ export class AdminPeliculasComponent implements OnInit {
 
   private resetForm() {
     this.title.set('');
-    this.genre.set('');
+    this.genres.set([]);
+    this.genreInput.set('');
+    this.genreHint.set('');
     this.lengthMin.set(null);
     this.classification.set('ATP');
     this.description.set('');
@@ -97,13 +157,15 @@ export class AdminPeliculasComponent implements OnInit {
   }
 
   create() {
-    if (!this.valid() || this.saving()) return;
+    if (this.saving()) return;
+    if (this.genreInput().trim() && !this.addGenre()) return;
+    if (!this.valid()) return;
     const desc = this.description().trim();
     this.saving.set(true);
     this.message.set(null);
     this.movieService.createMovie({
       title: this.title().trim(),
-      genre: this.genre().trim(),
+      genres: [...this.genres()],
       lengthMin: this.lengthMin() as number,
       classification: this.classification(),
       ...(desc ? { description: desc } : {})

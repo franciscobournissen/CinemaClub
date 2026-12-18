@@ -56,3 +56,37 @@
   gap: var(--space-sm);
   justify-content: flex-end;
 }
+
+.genre-entry {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.genre-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+}
+
+.genre-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 2px var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-primary-dark);
+}
+
+.chip-remove {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0 2px;
+}
