@@ -123,6 +123,28 @@ a {
   color: var(--color-white);
 }
 
+.btn-danger {
+  background-color: #b00020;
+  color: var(--color-white);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #8c0019;
+}
+
+.form-actions.dialog-actions {
+  margin-top: var(--space-lg);
+  gap: var(--space-md);
+  justify-content: flex-end;
+}
+
+.dialog-warnings {
+  margin: var(--space-sm) 0;
+  padding-left: 1.2rem;
+  color: #8a4b00;
+  font-weight: 600;
+}
+
 .alert {
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-sm);

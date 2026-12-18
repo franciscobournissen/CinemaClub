@@ -143,21 +143,36 @@ describe('AdminSalasComponent', () => {
     const { el, svc, fixture } = setup({ deleteRoom: vi.fn(() => of(s1)) });
     click(el, '.btn-delete');
     fixture.detectChanges();
-    expect(el.textContent).toContain('¿Eliminar?');
+    expect(el.querySelector('[role=alertdialog]')!.textContent).toContain('¿Eliminar sala?');
+    expect(el.querySelector('[role=alertdialog]')!.textContent).toContain('Sala 1');
+    expect(el.querySelector('[role=alertdialog]')!.textContent).toContain('Esta acción no se puede deshacer.');
+    expect(svc.deleteRoom).not.toHaveBeenCalled();
     click(el, '.btn-confirm-yes');
     fixture.detectChanges();
+    expect(svc.deleteRoom).toHaveBeenCalledTimes(1);
     expect(svc.deleteRoom).toHaveBeenCalledWith(1);
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
     expect(rows(el)).toHaveLength(1);
     expect(rows(el)[0]).toContain('Sala 2');
   });
 
-  it('can cancel the delete confirmation', () => {
+  it('Cancelar, Escape and backdrop click do not delete', () => {
     const { el, svc, fixture } = setup();
     click(el, '.btn-delete');
     fixture.detectChanges();
     click(el, '.btn-confirm-no');
     fixture.detectChanges();
-    expect(el.textContent).not.toContain('¿Eliminar?');
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+    click(el, '.btn-delete');
+    fixture.detectChanges();
+    el.querySelector('[role=alertdialog]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+    click(el, '.btn-delete');
+    fixture.detectChanges();
+    click(el, '.dialog-backdrop');
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alertdialog]')).not.toBeNull();
     expect(svc.deleteRoom).not.toHaveBeenCalled();
   });
 

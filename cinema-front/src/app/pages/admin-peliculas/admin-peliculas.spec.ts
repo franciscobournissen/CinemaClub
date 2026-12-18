@@ -88,15 +88,38 @@ describe('AdminPeliculasComponent', () => {
     expect(cmp.title()).toBe('A');
   });
 
-  it('asks for confirmation before deleting and can cancel', () => {
+  it('opens a delete modal naming the movie, with the irreversible warning; row buttons stay plain', () => {
     const { el, svc, fixture } = setup();
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+    expect(el.querySelector('.btn-delete')!.textContent!.trim()).toBe('Eliminar');
     (el.querySelector('.btn-delete') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(el.textContent).toContain('¿Eliminar?');
+    const d = el.querySelector('[role=alertdialog]')!;
+    expect(d.querySelector('.dialog-title')!.textContent).toContain('¿Eliminar película?');
+    expect(d.textContent).toContain('«Dune»');
+    expect(d.textContent).toContain('Esta acción no se puede deshacer.');
+    expect(d.querySelector('.btn-confirm-yes')!.textContent!.trim()).toBe('Sí, eliminar');
+    expect(d.querySelector('.btn-confirm-yes')!.classList).toContain('btn-danger');
     expect(svc.deleteMovie).not.toHaveBeenCalled();
+    expect(el.querySelector('.confirm')).toBeNull();
+  });
+
+  it('Cancelar, Escape and backdrop click do not delete', () => {
+    const { el, svc, fixture } = setup();
+    const open = () => { (el.querySelector('.btn-delete') as HTMLButtonElement).click(); fixture.detectChanges(); };
+    open();
     (el.querySelector('.btn-confirm-no') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(el.textContent).not.toContain('¿Eliminar?');
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+    open();
+    el.querySelector('[role=alertdialog]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+    open();
+    (el.querySelector('.dialog-backdrop') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alertdialog]')).not.toBeNull();
+    expect(svc.deleteMovie).not.toHaveBeenCalled();
     expect(rows(el)).toHaveLength(2);
   });
 
@@ -106,7 +129,9 @@ describe('AdminPeliculasComponent', () => {
     fixture.detectChanges();
     (el.querySelector('.btn-confirm-yes') as HTMLButtonElement).click();
     fixture.detectChanges();
+    expect(svc.deleteMovie).toHaveBeenCalledTimes(1);
     expect(svc.deleteMovie).toHaveBeenCalledWith(1);
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
     expect(rows(el)).toHaveLength(1);
     expect(rows(el)[0]).toContain('Alien');
   });
@@ -120,7 +145,19 @@ describe('AdminPeliculasComponent', () => {
     (el.querySelector('.btn-confirm-yes') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(rows(el)).toHaveLength(2);
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
     expect(el.querySelector('.alert-error')?.textContent).toContain(msg);
+  });
+
+  it('removes the row with a message on a 404', () => {
+    const { el, fixture } = setup({ deleteMovie: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))) });
+    (el.querySelector('.btn-delete') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (el.querySelector('.btn-confirm-yes') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(rows(el)).toHaveLength(1);
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+    expect(el.querySelector('.alert-error')?.textContent).toContain('La película ya no existe.');
   });
 
   describe('collapsible form', () => {

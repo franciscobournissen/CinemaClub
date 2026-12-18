@@ -1,3 +1,4 @@
+import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog';
 import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { UserService } from '../../services/user.service';
 import { AuthService } from '../../services/auth.service';
@@ -10,7 +11,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 @Component({
   selector: 'app-usuarios',
   standalone: true,
-  imports: [],
+  imports: [ConfirmDialogComponent],
   templateUrl: './usuarios.html',
   styleUrls: ['./usuarios.css']
 })
@@ -42,7 +43,6 @@ export class UsuariosComponent implements OnInit {
   formError = signal<string | null>(null);
 
   confirmOpen = signal(false);
-  private trigger: HTMLElement | null = null;
 
   isOwnAccount = computed(() => {
     const e = this.editing();
@@ -161,9 +161,7 @@ export class UsuariosComponent implements OnInit {
         return;
       }
       this.message.set(null);
-      this.trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       this.confirmOpen.set(true);
-      afterNextRender(() => document.getElementById('confirm-cancel')?.focus(), { injector: this.injector });
     } else {
       this.create();
     }
@@ -172,23 +170,6 @@ export class UsuariosComponent implements OnInit {
   cancelConfirm() {
     if (this.saving()) return;
     this.confirmOpen.set(false);
-    const t = this.trigger;
-    this.trigger = null;
-    afterNextRender(() => t?.focus(), { injector: this.injector });
-  }
-
-  onDialogKeydown(ev: KeyboardEvent) {
-    if (ev.key === 'Escape') {
-      ev.preventDefault();
-      ev.stopPropagation();
-      this.cancelConfirm();
-    } else if (ev.key === 'Tab') {
-      const btns = Array.from(document.querySelectorAll<HTMLElement>('#confirm-dialog button:not([disabled])'));
-      if (btns.length === 0) return;
-      const first = btns[0], last = btns[btns.length - 1];
-      if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
-      else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
-    }
   }
 
   private create() {
@@ -225,7 +206,6 @@ export class UsuariosComponent implements OnInit {
     this.userService.updateUser(current.id, body).subscribe({
       next: (saved) => {
         this.users.update(list => list.map(u => (u.id === saved.id ? saved : u)));
-        this.trigger = null;
         this.resetForm();
         this.saving.set(false);
         this.message.set({ type: 'success', text: 'Usuario actualizado.' });
