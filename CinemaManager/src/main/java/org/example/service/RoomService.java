@@ -7,8 +7,12 @@ import org.example.repository.TicketRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Optional;
+import org.example.dto.SeatDTO;
+import org.example.model.SeatPosition;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.*;
 
 @Service
 public class RoomService {
@@ -20,9 +24,11 @@ public class RoomService {
     private final CinemaRoomRepository roomRepository;
     private final CinemaFunctionRepository functionRepository;
     private final TicketRepository ticketRepository;
+    private final Clock clock;
 
     public RoomService(CinemaRoomRepository roomRepository, CinemaFunctionRepository functionRepository,
-                       TicketRepository ticketRepository) {
+                       TicketRepository ticketRepository, Clock clock) {
+        this.clock = clock;
         this.roomRepository = roomRepository;
         this.functionRepository = functionRepository;
         this.ticketRepository = ticketRepository;
@@ -40,7 +46,11 @@ public class RoomService {
         if (roomRepository.existsByNameIgnoreCase(name)) {
             throw duplicate(name);
         }
-        return roomRepository.save(new CinemaRoom(name, input.getTotalRows(), input.getTotalCols()));
+        Set<SeatPosition> seats = input.isDisabledSeatsSpecified()
+                ? checkedSeats(input.getDisabledSeats(), input.getTotalRows(), input.getTotalCols()) : Set.of();
+        CinemaRoom room = new CinemaRoom(name, input.getTotalRows(), input.getTotalCols());
+        room.replaceDisabledSeats(seats);
+        return roomRepository.save(room);
     }
 
     @Transactional
@@ -62,7 +72,23 @@ public class RoomService {
         if (rows < room.getTotalRows() || cols < room.getTotalCols()) {
             checkSoldSeatsFit(room, rows, cols);
         }
+        Set<SeatPosition> seats;
+        if (input.isDisabledSeatsSpecified()) {
+            seats = checkedSeats(input.getDisabledSeats(), rows, cols);
+            if (!seats.isEmpty()) {
+                checkNoFutureTickets(room, seats);
+            }
+        } else {
+            // Se conservan las actuales; las que quedan fuera de las nuevas dimensiones ya no existen.
+            seats = new HashSet<>();
+            for (SeatPosition p : room.getDisabledSeats()) {
+                if (inside(p, rows, cols)) {
+                    seats.add(p);
+                }
+            }
+        }
         room.setName(name);
+        room.replaceDisabledSeats(seats);
         room.setTotalRows(rows);
         room.setTotalCols(cols);
         return Optional.of(roomRepository.save(room));
@@ -81,6 +107,50 @@ public class RoomService {
             roomRepository.deleteById(id);
         }
         return room;
+    }
+
+    private static boolean inside(SeatPosition p, int rows, int cols) {
+        return p.getRowNumber() >= 1 && p.getRowNumber() <= rows && p.getColNumber() >= 1 && p.getColNumber() <= cols;
+    }
+
+    private Set<SeatPosition> checkedSeats(Set<SeatPosition> submitted, int rows, int cols) {
+        Set<SeatPosition> result = new HashSet<>();
+        for (SeatPosition p : submitted) {
+            if (p == null) {
+                throw new IllegalArgumentException("Las butacas inhabilitadas no pueden contener elementos vacíos.");
+            }
+            if (!inside(p, rows, cols)) {
+                throw new IllegalArgumentException("La butaca Fila " + p.getRowNumber() + " Columna "
+                        + p.getColNumber() + " no existe en la sala (" + rows + " filas x " + cols + " columnas).");
+            }
+            result.add(p);
+        }
+        return result;
+    }
+
+    private void checkNoFutureTickets(CinemaRoom room, Set<SeatPosition> seats) {
+        List<SeatDTO> sold = ticketRepository.findSoldSeatsForFutureFunctions(room.getId(), LocalDateTime.now(clock));
+        List<String> blocked = sold.stream()
+                .filter(s -> seats.contains(new SeatPosition(s.rowNumber(), s.colNumber())))
+                .sorted(Comparator.comparingInt(SeatDTO::rowNumber).thenComparingInt(SeatDTO::colNumber))
+                .map(s -> "Fila " + s.rowNumber() + " Columna " + s.colNumber())
+                .distinct()
+                .toList();
+        if (blocked.isEmpty()) {
+            return;
+        }
+        if (blocked.size() == 1) {
+            throw new IllegalStateException("No se puede inhabilitar la butaca " + blocked.get(0)
+                    + ": tiene entradas vendidas para funciones futuras.");
+        }
+        String list;
+        if (blocked.size() > 5) {
+            list = String.join(", ", blocked.subList(0, 5)) + " y " + (blocked.size() - 5) + " más";
+        } else {
+            list = String.join(", ", blocked.subList(0, blocked.size() - 1)) + " y " + blocked.get(blocked.size() - 1);
+        }
+        throw new IllegalStateException("No se puede inhabilitar las butacas " + list
+                + ": tienen entradas vendidas para funciones futuras.");
     }
 
     private void checkSoldSeatsFit(CinemaRoom room, int rows, int cols) {

@@ -543,4 +543,38 @@ class SecurityRulesTest {
         org.mockito.Mockito.verify(functionService).checkFunction(new org.example.dto.FunctionCheckRequest(
                 1L, 1L, java.time.LocalDateTime.parse("2030-01-01T20:00:00"), 100));
     }
+
+    @Test
+    void roomJson_includesDisabledSeatsAndNotCapacity() throws Exception {
+        org.example.model.CinemaRoom r = new org.example.model.CinemaRoom("Sala 1", 8, 10);
+        org.example.model.CinemaRoom r2 = new org.example.model.CinemaRoom("Sala 2", 2, 2);
+        r2.replaceDisabledSeats(new java.util.HashSet<>(java.util.Set.of(new org.example.model.SeatPosition(1, 2))));
+        when(roomService.getAllRooms()).thenReturn(List.of(r, r2));
+        mvc.perform(get("/api/rooms").header("Authorization", bearer(1, Role.ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].disabledSeats").isArray())
+                .andExpect(jsonPath("$[0].disabledSeats").isEmpty())
+                .andExpect(jsonPath("$[0].capacity").doesNotExist())
+                .andExpect(jsonPath("$[1].disabledSeats[0].rowNumber").value(1))
+                .andExpect(jsonPath("$[1].disabledSeats[0].colNumber").value(2));
+    }
+
+    @Test
+    void roomBody_distinguishesAbsentFromEmptyList() throws Exception {
+        String admin = bearer(1, Role.ADMIN);
+        var captor = org.mockito.ArgumentCaptor.forClass(org.example.model.CinemaRoom.class);
+        when(roomService.updateRoom(eq(1L), any())).thenReturn(Optional.of(new org.example.model.CinemaRoom("S", 5, 5)));
+        mvc.perform(put("/api/rooms/1").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"S\",\"totalRows\":5,\"totalCols\":5}")).andExpect(status().isOk());
+        mvc.perform(put("/api/rooms/1").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"S\",\"totalRows\":5,\"totalCols\":5,\"disabledSeats\":[]}")).andExpect(status().isOk());
+        mvc.perform(put("/api/rooms/1").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"S\",\"totalRows\":5,\"totalCols\":5,\"disabledSeats\":[{\"rowNumber\":1,\"colNumber\":2}]}")).andExpect(status().isOk());
+        org.mockito.Mockito.verify(roomService, org.mockito.Mockito.times(3)).updateRoom(eq(1L), captor.capture());
+        var all = captor.getAllValues();
+        org.junit.jupiter.api.Assertions.assertFalse(all.get(0).isDisabledSeatsSpecified());
+        org.junit.jupiter.api.Assertions.assertTrue(all.get(1).isDisabledSeatsSpecified());
+        org.junit.jupiter.api.Assertions.assertTrue(all.get(1).getDisabledSeats().isEmpty());
+        org.junit.jupiter.api.Assertions.assertEquals(1, all.get(2).getDisabledSeats().size());
+    }
 }

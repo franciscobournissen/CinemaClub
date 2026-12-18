@@ -269,4 +269,55 @@ class TicketServiceTest {
         assertEquals(new FunctionOccupancyDTO(3L, "Zero", "Sala C", NOW.plusHours(3), 0, 0, 0.0), up.get(2));
         verify(ticketRepository, times(1)).countByFunctionIds(any());
     }
+
+    // ---- disabled seats ----
+
+    @Test
+    void buyRejectsDisabledSeat() {
+        function.getRoom().replaceDisabledSeats(new java.util.HashSet<>(java.util.Set.of(new SeatPosition(3, 4))));
+        lookupsOk();
+        var e = assertThrows(IllegalArgumentException.class, () -> service.buyTicket(1L, 2L, 3, 4));
+        assertEquals("La butaca Fila 3 Columna 4 está fuera de servicio.", e.getMessage());
+        verify(ticketRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void buyEnabledSeatStillWorksWhenOthersDisabled() {
+        function.getRoom().replaceDisabledSeats(new java.util.HashSet<>(java.util.Set.of(new SeatPosition(3, 4))));
+        lookupsOk();
+        when(ticketRepository.saveAndFlush(any(Ticket.class))).thenAnswer(i -> i.getArgument(0));
+        assertEquals(5, service.buyTicket(1L, 2L, 3, 5).getColNumber());
+    }
+
+    @Test
+    void outOfBoundsStillWinsOverDisabled() {
+        lookupsOk();
+        var e = assertThrows(IllegalArgumentException.class, () -> service.buyTicket(1L, 2L, 11, 1));
+        assertTrue(e.getMessage().contains("no existe en Sala A"));
+    }
+
+    @Test
+    void summaryUsesReducedCapacity() {
+        CinemaRoom room = new CinemaRoom("Sala A", 10, 8);
+        room.setId(5L);
+        room.replaceDisabledSeats(new java.util.HashSet<>(java.util.Set.of(
+                new SeatPosition(1, 1), new SeatPosition(1, 2), new SeatPosition(10, 8), new SeatPosition(10, 7))));
+        when(roomRepository.findAll()).thenReturn(List.of(room));
+        when(functionRepository.countByRoomId(5L)).thenReturn(2L);
+        when(ticketRepository.countByFunctionRoomId(5L)).thenReturn(19L);
+        when(ticketRepository.count()).thenReturn(19L);
+        SalesSummaryDTO s = summary();
+        assertEquals(76, s.rooms().get(0).capacity());
+        assertEquals(12.5, s.rooms().get(0).occupancy());
+        assertEquals(12.5, s.averageOccupancy());
+    }
+
+    @Test
+    void upcomingFunctionCapacityIsReduced() {
+        CinemaFunction a = fn(1, "Dune", "Sala A", 10, 8, NOW.plusHours(1));
+        a.getRoom().replaceDisabledSeats(new java.util.HashSet<>(java.util.Set.of(new SeatPosition(1, 1), new SeatPosition(1, 2))));
+        when(functionRepository.findTop8ByStartTimeAfterOrderByStartTimeAsc(NOW)).thenReturn(List.of(a));
+        when(ticketRepository.countByFunctionIds(List.of(1L))).thenReturn(List.of(new FunctionTicketCount(1L, 39)));
+        assertEquals(new FunctionOccupancyDTO(1L, "Dune", "Sala A", NOW.plusHours(1), 78, 39, 50.0), summary().upcomingFunctions().get(0));
+    }
 }
