@@ -1,6 +1,12 @@
 package org.example.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.persistence.*;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 @Entity
 @Table(name = "movies")
@@ -19,7 +25,23 @@ public class Movie {
     @Column(name = "length_min", nullable = false)
     private int lengthMin;
 
-    private String genre;
+    /** Géneros (orden de inserción). null solo mientras el body de la request no trajo "genres". */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "movie_genres", joinColumns = @JoinColumn(name = "movie_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "genre", nullable = false, length = 50)
+    private List<String> genres;
+
+    /** Columna legada movies.genre: siempre existe, pero la migración la vacía; nunca se expone. */
+    @JsonIgnore
+    @Column(name = "genre")
+    private String legacyGenre;
+
+    /** Valor de "genre" del JSON legado (solo escritura, no se persiste). */
+    @Transient
+    @JsonIgnore
+    private String legacyGenreInput;
+
     private String classification;
 
     public Movie() {
@@ -28,7 +50,7 @@ public class Movie {
     public Movie(String title, int lengthMin, String genre, String classification) {
         this.title = title;
         this.lengthMin = lengthMin;
-        this.genre = genre;
+        this.genres = genre == null ? new ArrayList<>() : new ArrayList<>(List.of(genre));
         this.classification = classification;
     }
 
@@ -44,8 +66,18 @@ public class Movie {
     public int getLengthMin() { return lengthMin; }
     public void setLengthMin(int lengthMin) { this.lengthMin = lengthMin; }
 
-    public String getGenre() { return genre; }
-    public void setGenre(String genre) { this.genre = genre; }
+    /** Siempre un array (vacío si no hay géneros). */
+    public List<String> getGenres() { return genres == null ? Collections.emptyList() : genres; }
+    public void setGenres(List<String> genres) { this.genres = genres; }
+
+    /** Compatibilidad: body legado {"genre":"X"}; solo se usa si "genres" no vino. */
+    @JsonSetter("genre")
+    public void acceptLegacyGenre(String genre) { this.legacyGenreInput = genre; }
+
+    /** @return true si el body incluyó "genres" (aunque esté vacío). */
+    public boolean hasGenresList() { return genres != null; }
+
+    public String legacyGenreInput() { return legacyGenreInput; }
 
     public String getClassification() { return classification; }
     public void setClassification(String classification) { this.classification = classification; }

@@ -37,6 +37,16 @@ INSERT INTO movies (id, title, description, length_min, genre, classification) V
   (6, 'El Padrino',      'El patriarca de una dinastia del crimen organizado transfiere el control de su imperio a su hijo menor.',           175, 'Drama',           '+16')
 ON CONFLICT DO NOTHING;
 
+-- ---------- Migracion: genero unico -> varios generos ----------
+-- Copia el genero legado (movies.genre) a movie_genres como lista de un elemento
+-- (position 0) y luego vacia la columna legada, asi en los proximos arranques no
+-- se vuelve a copiar nada (ni se re-agrega un genero que el usuario ya edito).
+-- La PK (movie_id, position) hace idempotente el INSERT.
+INSERT INTO movie_genres (movie_id, position, genre)
+SELECT id, 0, TRIM(genre) FROM movies WHERE genre IS NOT NULL AND TRIM(genre) <> ''
+ON CONFLICT DO NOTHING;
+UPDATE movies SET genre = NULL WHERE genre IS NOT NULL;
+
 -- ---------- Usuarios ----------
 -- user 1 es el ADMIN por defecto (gerente); 2 y 3 son clientes de demo.
 -- Passwords hasheados con BCrypt. Credenciales de DESARROLLO:
