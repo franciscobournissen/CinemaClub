@@ -1,6 +1,9 @@
 package org.example.controller;
 
+import org.example.dto.RoomImpactDTO;
 import org.example.model.CinemaRoom;
+import org.example.security.AuthUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.example.service.RoomService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -32,8 +35,15 @@ public class RoomController {
         return service.updateRoom(id, room).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    @GetMapping("/{id}/impact")
+    public ResponseEntity<RoomImpactDTO> getDeleteImpact(@PathVariable Long id) {
+        return service.getDeleteImpact(id).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @DeleteMapping("/{id}")
-    public ResponseEntity<CinemaRoom> deleteRoom(@PathVariable Long id) {
-        return service.deleteRoom(id).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<CinemaRoom> deleteRoom(@PathVariable Long id,
+                                                 @AuthenticationPrincipal AuthUser authUser) {
+        return service.deleteRoom(id, authUser == null ? null : authUser.id()).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

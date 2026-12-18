@@ -21,6 +21,18 @@ public interface CinemaFunctionRepository extends JpaRepository<CinemaFunction, 
     @Query("delete from CinemaFunction f where f.movie.id = :movieId")
     int deleteByMovieId(@Param("movieId") Long movieId);
 
+    /** Hard-deletes every function of a room (its tickets must be deleted first); returns the row count. */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from CinemaFunction f where f.room.id = :roomId")
+    int deleteByRoomId(@Param("roomId") Long roomId);
+
+    /** Functions of a room, and those starting after {@code now}, in one query. */
+    @Query("select new org.example.dto.TotalAndUpcoming(count(f), "
+            + "coalesce(sum(case when f.startTime > :now then 1L else 0L end), 0L)) "
+            + "from CinemaFunction f where f.room.id = :roomId")
+    org.example.dto.TotalAndUpcoming countFunctionsByRoomId(@Param("roomId") Long roomId,
+                                                            @Param("now") LocalDateTime now);
+
     /** Functions of a movie, and those starting after {@code now}, in one query. */
     @Query("select new org.example.dto.TotalAndUpcoming(count(f), "
             + "coalesce(sum(case when f.startTime > :now then 1L else 0L end), 0L)) "

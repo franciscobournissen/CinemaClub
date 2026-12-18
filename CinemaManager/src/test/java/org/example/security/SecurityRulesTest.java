@@ -411,6 +411,25 @@ class SecurityRulesTest {
     }
 
     @Test
+    void roomImpact_adminOnly() throws Exception {
+        when(roomService.getDeleteImpact(1L)).thenReturn(Optional.of(new org.example.dto.RoomImpactDTO(3, 2, 10, 4)));
+        when(roomService.getDeleteImpact(9L)).thenReturn(Optional.empty());
+        mvc.perform(get("/api/rooms/1/impact")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/rooms/1/impact").header("Authorization", bearer(2, Role.CLIENT)))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verify(roomService, org.mockito.Mockito.never()).getDeleteImpact(any());
+        String admin = bearer(1, Role.ADMIN);
+        mvc.perform(get("/api/rooms/1/impact").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.functions").value(3))
+                .andExpect(jsonPath("$.upcomingFunctions").value(2))
+                .andExpect(jsonPath("$.ticketsSold").value(10))
+                .andExpect(jsonPath("$.upcomingTicketsSold").value(4));
+        mvc.perform(get("/api/rooms/9/impact").header("Authorization", admin))
+                .andExpect(status().isNotFound()).andExpect(content().string(""));
+    }
+
+    @Test
     void movieImpact_adminOnly() throws Exception {
         when(movieService.getDeleteImpact(1L)).thenReturn(Optional.of(new org.example.dto.MovieImpactDTO(3, 2, 10, 4)));
         when(movieService.getDeleteImpact(9L)).thenReturn(Optional.empty());
@@ -535,10 +554,11 @@ class SecurityRulesTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNotFound()).andExpect(content().string(""));
 
-        when(roomService.deleteRoom(1L)).thenReturn(Optional.of(room));
+        when(roomService.deleteRoom(1L, 1L)).thenReturn(Optional.of(room));
         mvc.perform(delete("/api/rooms/1").header("Authorization", admin))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Sala X"));
-        when(roomService.deleteRoom(9L)).thenReturn(Optional.empty());
+        org.mockito.Mockito.verify(roomService).deleteRoom(1L, 1L);
+        when(roomService.deleteRoom(9L, 1L)).thenReturn(Optional.empty());
         mvc.perform(delete("/api/rooms/9").header("Authorization", admin))
                 .andExpect(status().isNotFound()).andExpect(content().string(""));
     }
@@ -560,10 +580,6 @@ class SecurityRulesTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("hay entradas vendidas"))
                 .andExpect(jsonPath("$.status").value(409));
-        when(roomService.deleteRoom(1L)).thenThrow(new IllegalStateException("tiene 3 funciones programadas"));
-        mvc.perform(delete("/api/rooms/1").header("Authorization", admin))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("tiene 3 funciones programadas"));
     }
 
     @Test

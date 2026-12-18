@@ -1,8 +1,9 @@
 import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog';
+import { Subscription } from 'rxjs';
 import { RoomService } from '../../services/room.service';
-import { CinemaRoom, SeatPosition, MAX_COLS, MAX_NAME, MAX_ROWS } from '../../models/cinema-room.model';
+import { CinemaRoom, RoomImpact, SeatPosition, MAX_COLS, MAX_NAME, MAX_ROWS } from '../../models/cinema-room.model';
 import { extractErrorMessage } from '../../models/api-error.model';
 import { roomCapacity } from '../../utils/room-capacity';
 
@@ -44,8 +45,11 @@ export class AdminSalasComponent implements OnInit {
 
   /** Sala pendiente de confirmación de borrado (abre el modal). */
   deleteTarget = signal<CinemaRoom | null>(null);
-  /** Líneas de advertencia extra para el modal de borrado. */
-  deleteWarnings = computed<string[]>(() => []);
+  /** Impacto del borrado (funciones y entradas en cascada); null mientras carga o si falló. */
+  deleteImpact = signal<RoomImpact | null>(null);
+  impactLoading = signal(false);
+  impactFailed = signal(false);
+  private impactSub: Subscription | null = null;
   deletingId = signal<number | null>(null);
 
   private static inRange(v: number | null, max: number): boolean {
@@ -200,16 +204,45 @@ export class AdminSalasComponent implements OnInit {
   }
 
   askDelete(id: number) {
-    this.deleteTarget.set(this.rooms().find(r => r.id === id) ?? null);
+    const target = this.rooms().find(r => r.id === id) ?? null;
+    this.impactSub?.unsubscribe();
+    this.impactSub = null;
+    this.deleteImpact.set(null);
+    this.impactFailed.set(false);
+    this.deleteTarget.set(target);
+    if (!target) return;
+    this.impactLoading.set(true);
+    this.impactSub = this.roomService.getImpact(id).subscribe({
+      next: (impact) => {
+        this.deleteImpact.set(impact);
+        this.impactLoading.set(false);
+      },
+      error: (err) => {
+        this.impactLoading.set(false);
+        if (err?.status === 404) {
+          this.deleteTarget.set(null);
+          this.rooms.update(list => list.filter(r => r.id !== id));
+          if (this.editing()?.id === id) this.resetForm();
+          this.message.set({ type: 'error', text: 'La sala ya no existe.' });
+        } else {
+          this.impactFailed.set(true);
+        }
+      }
+    });
   }
 
   cancelDelete() {
     if (this.deletingId() !== null) return;
+    this.impactSub?.unsubscribe();
+    this.impactSub = null;
+    this.impactLoading.set(false);
     this.deleteTarget.set(null);
   }
 
   confirmDelete(id: number) {
     if (this.deletingId() !== null) return;
+    if (this.impactLoading()) return;
+    const impact = this.deleteImpact();
     this.deletingId.set(id);
     this.message.set(null);
     this.roomService.deleteRoom(id).subscribe({
@@ -218,7 +251,11 @@ export class AdminSalasComponent implements OnInit {
         this.deletingId.set(null);
         this.deleteTarget.set(null);
         if (this.editing()?.id === id) this.resetForm();
-        this.message.set({ type: 'success', text: 'Sala eliminada.' });
+        const parts: string[] = [];
+        if (impact && impact.functions > 0) parts.push(`${impact.functions} ${impact.functions === 1 ? 'función' : 'funciones'}`);
+        if (impact && impact.ticketsSold > 0) parts.push(`${impact.ticketsSold} ${impact.ticketsSold === 1 ? 'entrada vendida' : 'entradas vendidas'}`);
+        const text = parts.length ? `Sala eliminada junto con ${parts.join(' y ')}.` : 'Sala eliminada.';
+        this.message.set({ type: 'success', text });
       },
       error: (err) => {
         this.deletingId.set(null);

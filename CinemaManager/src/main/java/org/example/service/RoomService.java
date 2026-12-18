@@ -1,6 +1,10 @@
 package org.example.service;
 
+import org.example.dto.RoomImpactDTO;
+import org.example.dto.TotalAndUpcoming;
 import org.example.model.CinemaRoom;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.example.repository.CinemaFunctionRepository;
 import org.example.repository.CinemaRoomRepository;
 import org.example.repository.TicketRepository;
@@ -16,6 +20,8 @@ import java.util.*;
 
 @Service
 public class RoomService {
+
+    private static final Logger log = LoggerFactory.getLogger(RoomService.class);
 
     static final int MAX_ROWS = 30;
     static final int MAX_COLS = 40;
@@ -94,17 +100,33 @@ public class RoomService {
         return Optional.of(roomRepository.save(room));
     }
 
+    /** Read-only dry run for the delete warning; empty when the room does not exist. */
+    @Transactional(readOnly = true)
+    public Optional<RoomImpactDTO> getDeleteImpact(Long id) {
+        if (roomRepository.findById(id).isEmpty()) {
+            return Optional.empty();
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        TotalAndUpcoming functions = functionRepository.countFunctionsByRoomId(id, now);
+        TotalAndUpcoming tickets = ticketRepository.countTicketsByRoomId(id, now);
+        return Optional.of(new RoomImpactDTO(functions.total(), functions.upcoming(),
+                tickets.total(), tickets.upcoming()));
+    }
+
+    /**
+     * Always allowed: in ONE transaction hard-deletes the tickets of every function of the room,
+     * then those functions, then the room (any failure rolls everything back).
+     * Empty when the room does not exist.
+     */
     @Transactional
-    public Optional<CinemaRoom> deleteRoom(Long id) {
+    public Optional<CinemaRoom> deleteRoom(Long id, Long actorId) {
         Optional<CinemaRoom> room = roomRepository.findById(id);
         if (room.isPresent()) {
-            long functions = functionRepository.countByRoomId(id);
-            if (functions > 0) {
-                throw new IllegalStateException("No se puede eliminar «" + room.get().getName()
-                        + "»: tiene " + functions + (functions == 1 ? " función programada" : " funciones programadas")
-                        + ". Eliminá o reprogramá sus funciones primero.");
-            }
+            int tickets = ticketRepository.deleteByRoomId(id);
+            int functions = functionRepository.deleteByRoomId(id);
             roomRepository.deleteById(id);
+            log.info("Admin {} eliminó la sala {} («{}»): se eliminaron {} funciones y {} entradas vendidas",
+                    actorId, id, room.get().getName(), functions, tickets);
         }
         return room;
     }

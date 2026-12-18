@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { AdminSalasComponent } from './admin-salas';
 import { RoomService } from '../../services/room.service';
@@ -14,6 +14,7 @@ function setup(overrides: Record<string, unknown> = {}, open = true) {
     createRoom: vi.fn(),
     updateRoom: vi.fn(),
     deleteRoom: vi.fn(),
+    getImpact: vi.fn(() => of({ functions: 0, upcomingFunctions: 0, ticketsSold: 0, upcomingTicketsSold: 0 })),
     ...overrides
   };
   TestBed.configureTestingModule({ providers: [{ provide: RoomService, useValue: svc }] });
@@ -156,6 +157,128 @@ describe('AdminSalasComponent', () => {
     expect(rows(el)[0]).toContain('Sala 2');
   });
 
+  describe('delete impact', () => {
+    const impact = (o: object = {}) => ({ functions: 0, upcomingFunctions: 0, ticketsSold: 0, upcomingTicketsSold: 0, ...o });
+    const openDelete = (overrides: Record<string, unknown> = {}) => {
+      const s = setup(overrides);
+      (s.el.querySelector('.btn-delete') as HTMLButtonElement).click();
+      s.fixture.detectChanges();
+      const modal = () => s.el.querySelector('[role=alertdialog]') as HTMLElement | null;
+      const yes = () => modal()!.querySelector('.btn-confirm-yes') as HTMLButtonElement;
+      return { ...s, modal, yes };
+    };
+    const txt = (e: Element) => e.textContent!.replace(/\s+/g, ' ');
+
+    it('loading: shows the checking text and disables confirm', () => {
+      const pending = new Subject<unknown>();
+      const { modal, yes, svc } = openDelete({ getImpact: vi.fn(() => pending) });
+      expect(svc.getImpact).toHaveBeenCalledWith(1);
+      expect(txt(modal()!)).toContain('Verificando funciones asignadas…');
+      expect(yes().disabled).toBe(true);
+      yes().click();
+      expect(svc.deleteRoom).not.toHaveBeenCalled();
+    });
+
+    it('closing while loading cancels the in-flight request', () => {
+      const pending = new Subject<unknown>();
+      const { cmp, fixture } = openDelete({ getImpact: vi.fn(() => pending) });
+      expect(pending.observed).toBe(true);
+      cmp.cancelDelete();
+      fixture.detectChanges();
+      expect(pending.observed).toBe(false);
+      expect(cmp.impactLoading()).toBe(false);
+    });
+
+    it('no functions: plain body, no warning, plain success message', () => {
+      const { modal, yes, fixture, el, svc } = openDelete({ deleteRoom: vi.fn(() => of(s1)) });
+      expect(txt(modal()!)).toContain('Esta acción no se puede deshacer.');
+      expect(modal()!.querySelector('.dialog-warnings')).toBeNull();
+      yes().click();
+      fixture.detectChanges();
+      expect(svc.deleteRoom).toHaveBeenCalledTimes(1);
+      expect(el.querySelector('.alert-success')!.textContent!.trim()).toBe('Sala eliminada.');
+    });
+
+    it('functions without tickets: plural, upcoming and question', () => {
+      const { modal } = openDelete({ getImpact: vi.fn(() => of(impact({ functions: 3, upcomingFunctions: 2 }))) });
+      const w = modal()!.querySelector('.dialog-warnings')!;
+      expect(w.getAttribute('role')).toBe('alert');
+      expect(txt(w)).toContain('¡Atención! Esta sala tiene 3 funciones programadas (2 todavía no empezaron).');
+      expect(txt(w)).toContain('Si la eliminás, también se eliminarán esas funciones.');
+      expect(txt(w)).not.toContain('entradas');
+      expect(txt(modal()!)).toContain('¿Desea eliminarla?');
+      expect(txt(modal()!)).not.toContain('Esta acción no se puede deshacer.');
+    });
+
+    it('one function, none upcoming, one ticket: singular wording', () => {
+      const { modal } = openDelete({ getImpact: vi.fn(() => of(impact({ functions: 1, ticketsSold: 1 }))) });
+      const t = txt(modal()!.querySelector('.dialog-warnings')!);
+      expect(t).toContain('Esta sala tiene 1 función programada.');
+      expect(t).not.toContain('todavía no');
+      expect(t).toContain('Si la eliminás, también se eliminarán esa función y la entrada vendida; los clientes las perderán de «Mis tickets».');
+      expect(t).not.toContain('futuras');
+    });
+
+    it('tickets and upcoming tickets: full cascade warning and message', () => {
+      const { modal, yes, fixture, el, svc } = openDelete({
+        getImpact: vi.fn(() => of(impact({ functions: 2, upcomingFunctions: 1, ticketsSold: 5, upcomingTicketsSold: 2 }))),
+        deleteRoom: vi.fn(() => of(s1))
+      });
+      const t = txt(modal()!.querySelector('.dialog-warnings')!);
+      expect(t).toContain('Esta sala tiene 2 funciones programadas (1 todavía no empezó).');
+      expect(t).toContain('y las 5 entradas vendidas; los clientes las perderán de «Mis tickets».');
+      expect(t).toContain('Hay entradas de funciones futuras (2).');
+      yes().click();
+      fixture.detectChanges();
+      expect(svc.deleteRoom).toHaveBeenCalledTimes(1);
+      expect(modal()).toBeNull();
+      expect(rows(el)).toHaveLength(1);
+      expect(el.querySelector('.alert-success')!.textContent!.trim()).toBe('Sala eliminada junto con 2 funciones y 5 entradas vendidas.');
+    });
+
+    it('singular success message', () => {
+      const { yes, fixture, el } = openDelete({
+        getImpact: vi.fn(() => of(impact({ functions: 1, ticketsSold: 1 }))),
+        deleteRoom: vi.fn(() => of(s1))
+      });
+      yes().click();
+      fixture.detectChanges();
+      expect(el.querySelector('.alert-success')!.textContent!.trim()).toBe('Sala eliminada junto con 1 función y 1 entrada vendida.');
+    });
+
+    it('functions without tickets: success message mentions only functions', () => {
+      const { yes, fixture, el } = openDelete({
+        getImpact: vi.fn(() => of(impact({ functions: 2 }))),
+        deleteRoom: vi.fn(() => of(s1))
+      });
+      yes().click();
+      fixture.detectChanges();
+      expect(el.querySelector('.alert-success')!.textContent!.trim()).toBe('Sala eliminada junto con 2 funciones.');
+    });
+
+    it('impact failure shows the fallback and still allows deleting', () => {
+      const { modal, yes, fixture, svc, el } = openDelete({
+        getImpact: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+        deleteRoom: vi.fn(() => of(s1))
+      });
+      expect(txt(modal()!)).toContain('No pudimos verificar si tiene funciones asignadas. Si continuás, se eliminarán también sus funciones y las entradas vendidas que tengan.');
+      expect(txt(modal()!)).toContain('¿Desea eliminarla?');
+      expect(yes().disabled).toBe(false);
+      yes().click();
+      fixture.detectChanges();
+      expect(svc.deleteRoom).toHaveBeenCalledTimes(1);
+      expect(el.querySelector('.alert-success')!.textContent!.trim()).toBe('Sala eliminada.');
+    });
+
+    it('impact 404 closes the modal, removes the row and shows the message', () => {
+      const { modal, el, svc } = openDelete({ getImpact: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))) });
+      expect(modal()).toBeNull();
+      expect(rows(el)).toHaveLength(1);
+      expect(el.querySelector('.alert-error')!.textContent).toContain('La sala ya no existe.');
+      expect(svc.deleteRoom).not.toHaveBeenCalled();
+    });
+  });
+
   it('Cancelar, Escape and backdrop click do not delete', () => {
     const { el, svc, fixture } = setup();
     click(el, '.btn-delete');
@@ -176,9 +299,9 @@ describe('AdminSalasComponent', () => {
     expect(svc.deleteRoom).not.toHaveBeenCalled();
   });
 
-  it('delete 409 keeps the row and shows the message', () => {
-    const msg = 'No se puede eliminar «Sala 1»: tiene 3 funciones programadas. Eliminá o reprogramá sus funciones primero.';
-    const err = new HttpErrorResponse({ status: 409, error: { error: msg } });
+  it('delete error keeps the row and shows the server message', () => {
+    const msg = 'Error del servidor.';
+    const err = new HttpErrorResponse({ status: 500, error: { error: msg } });
     const { el, fixture } = setup({ deleteRoom: vi.fn(() => throwError(() => err)) });
     click(el, '.btn-delete');
     fixture.detectChanges();
@@ -186,6 +309,16 @@ describe('AdminSalasComponent', () => {
     fixture.detectChanges();
     expect(rows(el)).toHaveLength(2);
     expect(el.querySelector('.alert-error')?.textContent).toContain(msg);
+  });
+
+  it('delete error without body uses the fallback message', () => {
+    const { el, fixture } = setup({ deleteRoom: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))) });
+    click(el, '.btn-delete');
+    fixture.detectChanges();
+    click(el, '.btn-confirm-yes');
+    fixture.detectChanges();
+    expect(rows(el)).toHaveLength(2);
+    expect(el.querySelector('.alert-error')?.textContent).toContain('No pudimos eliminar la sala. Intentá de nuevo.');
   });
 
   it('delete 404 removes the row', () => {

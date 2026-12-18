@@ -113,19 +113,32 @@
   <app-confirm-dialog idPrefix="delete" title="¿Eliminar sala?" tone="danger" [open]="deleteTarget() !== null" [busy]="deletingId() !== null" (cancelled)="cancelDelete()">
     @if (deleteTarget(); as t) {
       <p class="delete-item">{{ t.name }}</p>
-      <p>Esta acción no se puede deshacer.</p>
-      @if (deleteWarnings().length) {
-        <ul class="dialog-warnings">
-          @for (w of deleteWarnings(); track w) {
-            <li>{{ w }}</li>
-          }
-        </ul>
+      @if (impactLoading()) {
+        <p class="impact-loading" role="status">Verificando funciones asignadas…</p>
+      } @else if (deleteImpact(); as imp) {
+        @if (imp.functions > 0) {
+          <div class="dialog-warnings tone-danger impact-warning" role="alert">
+            <p class="warning-headline">¡Atención! Esta sala tiene {{ imp.functions }} {{ imp.functions === 1 ? 'función programada' : 'funciones programadas' }}@if (imp.upcomingFunctions > 0) { ({{ imp.upcomingFunctions }} {{ imp.upcomingFunctions === 1 ? 'todavía no empezó' : 'todavía no empezaron' }})}.</p>
+            <p>Si la eliminás, también se eliminarán {{ imp.functions === 1 ? 'esa función' : 'esas funciones' }}@if (imp.ticketsSold > 0) { y {{ imp.ticketsSold === 1 ? 'la entrada vendida' : 'las ' + imp.ticketsSold + ' entradas vendidas' }}; los clientes las perderán de «Mis tickets».}@else {.}</p>
+            @if (imp.upcomingTicketsSold > 0) {
+              <p>Hay entradas de funciones futuras ({{ imp.upcomingTicketsSold }}).</p>
+            }
+          </div>
+          <p class="delete-question">¿Desea eliminarla?</p>
+        } @else {
+          <p>Esta acción no se puede deshacer.</p>
+        }
+      } @else if (impactFailed()) {
+        <div class="dialog-warnings tone-danger impact-warning" role="alert">
+          <p>No pudimos verificar si tiene funciones asignadas. Si continuás, se eliminarán también sus funciones y las entradas vendidas que tengan.</p>
+        </div>
+        <p class="delete-question">¿Desea eliminarla?</p>
       }
     }
     @if (deleteTarget(); as t) {
       <div class="form-actions dialog-actions">
         <button type="button" class="btn btn-secondary btn-confirm-no" data-autofocus [disabled]="deletingId() !== null" (click)="cancelDelete()">Cancelar</button>
-        <button type="button" class="btn btn-danger btn-confirm-yes" [disabled]="deletingId() !== null" (click)="confirmDelete(t.id)">Sí, eliminar</button>
+        <button type="button" class="btn btn-danger btn-confirm-yes" [disabled]="deletingId() !== null || impactLoading()" (click)="confirmDelete(t.id)">Sí, eliminar</button>
       </div>
     }
   </app-confirm-dialog>
