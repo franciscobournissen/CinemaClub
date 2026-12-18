@@ -105,7 +105,7 @@ class ErrorShapesTest {
 
     @Test
     void dataIntegrityViolationIsJson409WithoutLeakingDbMessage() throws Exception {
-        when(movieService.deleteMovie(anyLong()))
+        when(movieService.deleteMovie(anyLong(), org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new DataIntegrityViolationException("violates foreign key constraint fk_secret"));
         json(delete("/api/movies/1"), null, 409, "La operación entra en conflicto con datos existentes.")
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("fk_secret"))));

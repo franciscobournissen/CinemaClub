@@ -35,6 +35,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         // Spring re-dispatches denied requests to /error; without this a 403 turns into a 401
                         .requestMatchers("/error").permitAll()
+                        // Delete-impact info is admin only (must precede the public single-segment GETs' neighbours)
+                        .requestMatchers(HttpMethod.GET, "/api/movies/*/impact", "/api/functions/*/impact").hasRole("ADMIN")
                         // Public cartelera
                         .requestMatchers(HttpMethod.GET, "/api/movies", "/api/movies/*", "/api/functions").permitAll()
                         // Admin only

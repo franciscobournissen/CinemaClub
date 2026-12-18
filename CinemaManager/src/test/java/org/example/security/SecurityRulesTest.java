@@ -351,34 +351,81 @@ class SecurityRulesTest {
     }
 
     @Test
-    void deleteMovie_adminGets409WhenItHasFunctionsAnd200Otherwise() throws Exception {
+    void deleteMovie_adminOnlyAlways200Or404AndPassesActor() throws Exception {
         String admin = bearer(1, Role.ADMIN);
-        when(movieService.deleteMovie(1L)).thenThrow(new IllegalStateException("No se puede eliminar"));
         mvc.perform(delete("/api/movies/1")).andExpect(status().isUnauthorized());
-        mvc.perform(delete("/api/movies/1").header("Authorization", admin))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("No se puede eliminar"))
-                .andExpect(jsonPath("$.status").value(409));
-        when(movieService.deleteMovie(2L)).thenReturn(Optional.of(new Movie("X", 100, "d", "ATP")));
-        mvc.perform(delete("/api/movies/2").header("Authorization", admin)).andExpect(status().isOk());
-        when(movieService.deleteMovie(3L)).thenReturn(Optional.empty());
-        mvc.perform(delete("/api/movies/3").header("Authorization", admin)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/movies/1").header("Authorization", bearer(2, Role.CLIENT)))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verify(movieService, org.mockito.Mockito.never()).deleteMovie(any(), any());
+        when(movieService.deleteMovie(2L, 1L)).thenReturn(Optional.of(new Movie("X", 100, "d", "ATP")));
+        mvc.perform(delete("/api/movies/2").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("X"));
+        org.mockito.Mockito.verify(movieService).deleteMovie(2L, 1L);
+        when(movieService.deleteMovie(3L, 1L)).thenReturn(Optional.empty());
+        mvc.perform(delete("/api/movies/3").header("Authorization", admin))
+                .andExpect(status().isNotFound()).andExpect(content().string(""));
     }
 
     @Test
-    void deleteFunction_adminOnlyWith404And409() throws Exception {
+    void deleteFunction_adminOnlyWith200And404AndPassesActor() throws Exception {
         String admin = bearer(1, Role.ADMIN);
         mvc.perform(delete("/api/functions/1")).andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/functions/1").header("Authorization", bearer(2, Role.CLIENT)))
                 .andExpect(status().isForbidden());
-        when(functionService.deleteFunction(9L)).thenReturn(Optional.empty());
-        mvc.perform(delete("/api/functions/9").header("Authorization", admin)).andExpect(status().isNotFound());
-        when(functionService.deleteFunction(2L)).thenThrow(new IllegalStateException("tiene 3 entradas vendidas"));
-        mvc.perform(delete("/api/functions/2").header("Authorization", admin))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("tiene 3 entradas vendidas"));
-        when(functionService.deleteFunction(3L)).thenReturn(Optional.of(new org.example.model.CinemaFunction()));
+        org.mockito.Mockito.verify(functionService, org.mockito.Mockito.never()).deleteFunction(any(), any());
+        when(functionService.deleteFunction(9L, 1L)).thenReturn(Optional.empty());
+        mvc.perform(delete("/api/functions/9").header("Authorization", admin))
+                .andExpect(status().isNotFound()).andExpect(content().string(""));
+        when(functionService.deleteFunction(3L, 1L)).thenReturn(Optional.of(new org.example.model.CinemaFunction()));
         mvc.perform(delete("/api/functions/3").header("Authorization", admin)).andExpect(status().isOk());
+        org.mockito.Mockito.verify(functionService).deleteFunction(3L, 1L);
+    }
+
+    @Test
+    void movieImpact_adminOnly() throws Exception {
+        when(movieService.getDeleteImpact(1L)).thenReturn(Optional.of(new org.example.dto.MovieImpactDTO(3, 2, 10, 4)));
+        when(movieService.getDeleteImpact(9L)).thenReturn(Optional.empty());
+        mvc.perform(get("/api/movies/1/impact")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/movies/1/impact").header("Authorization", bearer(2, Role.CLIENT)))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verify(movieService, org.mockito.Mockito.never()).getDeleteImpact(any());
+        String admin = bearer(1, Role.ADMIN);
+        mvc.perform(get("/api/movies/1/impact").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.functions").value(3))
+                .andExpect(jsonPath("$.upcomingFunctions").value(2))
+                .andExpect(jsonPath("$.ticketsSold").value(10))
+                .andExpect(jsonPath("$.upcomingTicketsSold").value(4));
+        mvc.perform(get("/api/movies/9/impact").header("Authorization", admin))
+                .andExpect(status().isNotFound()).andExpect(content().string(""));
+    }
+
+    @Test
+    void functionImpact_adminOnly() throws Exception {
+        when(functionService.getDeleteImpact(1L)).thenReturn(Optional.of(new org.example.dto.FunctionImpactDTO(5, true)));
+        when(functionService.getDeleteImpact(9L)).thenReturn(Optional.empty());
+        mvc.perform(get("/api/functions/1/impact")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/functions/1/impact").header("Authorization", bearer(2, Role.CLIENT)))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verify(functionService, org.mockito.Mockito.never()).getDeleteImpact(any());
+        String admin = bearer(1, Role.ADMIN);
+        mvc.perform(get("/api/functions/1/impact").header("Authorization", admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticketsSold").value(5))
+                .andExpect(jsonPath("$.started").value(true));
+        mvc.perform(get("/api/functions/9/impact").header("Authorization", admin))
+                .andExpect(status().isNotFound()).andExpect(content().string(""));
+    }
+
+    @Test
+    void publicGetsStayPublicAfterImpactRule() throws Exception {
+        Movie dune = new Movie("Dune", 166, "SciFi", "+13");
+        when(movieService.getAllMovies()).thenReturn(List.of(dune));
+        when(movieService.getMovieById(1L)).thenReturn(Optional.of(dune));
+        when(functionService.getAllFunctions()).thenReturn(List.of());
+        mvc.perform(get("/api/movies")).andExpect(status().isOk());
+        mvc.perform(get("/api/movies/1")).andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Dune"));
+        mvc.perform(get("/api/functions")).andExpect(status().isOk());
     }
 
     @Test

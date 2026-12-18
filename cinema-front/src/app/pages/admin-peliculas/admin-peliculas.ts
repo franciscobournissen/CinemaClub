@@ -2,7 +2,8 @@ import { Component, Injector, OnInit, afterNextRender, computed, inject, signal 
 
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog';
 import { MovieService } from '../../services/movie.service';
-import { CLASSIFICATIONS, Movie } from '../../models/movie.model';
+import { Subscription } from 'rxjs';
+import { CLASSIFICATIONS, Movie, MovieImpact } from '../../models/movie.model';
 import { MAX_GENRES, MAX_GENRE_LENGTH, SUGGESTED_GENRES, formatGenres } from '../../utils/genres';
 import { extractErrorMessage } from '../../models/api-error.model';
 
@@ -47,8 +48,11 @@ export class AdminPeliculasComponent implements OnInit {
 
   /** Película pendiente de confirmación de borrado (abre el modal). */
   deleteTarget = signal<Movie | null>(null);
-  /** Líneas de advertencia extra para el modal de borrado. */
-  deleteWarnings = computed<string[]>(() => []);
+  /** Impacto del borrado (funciones y entradas en cascada); null mientras carga o si falló. */
+  deleteImpact = signal<MovieImpact | null>(null);
+  impactLoading = signal(false);
+  impactFailed = signal(false);
+  private impactSub: Subscription | null = null;
   deletingId = signal<number | null>(null);
 
   valid = computed(() => {
@@ -185,16 +189,44 @@ export class AdminPeliculasComponent implements OnInit {
   }
 
   askDelete(id: number) {
-    this.deleteTarget.set(this.movies().find(m => m.id === id) ?? null);
+    const target = this.movies().find(m => m.id === id) ?? null;
+    this.impactSub?.unsubscribe();
+    this.impactSub = null;
+    this.deleteImpact.set(null);
+    this.impactFailed.set(false);
+    this.deleteTarget.set(target);
+    if (!target) return;
+    this.impactLoading.set(true);
+    this.impactSub = this.movieService.getImpact(id).subscribe({
+      next: (impact) => {
+        this.deleteImpact.set(impact);
+        this.impactLoading.set(false);
+      },
+      error: (err) => {
+        this.impactLoading.set(false);
+        if (err?.status === 404) {
+          this.deleteTarget.set(null);
+          this.movies.update(list => list.filter(m => m.id !== id));
+          this.message.set({ type: 'error', text: 'La película ya no existe.' });
+        } else {
+          this.impactFailed.set(true);
+        }
+      }
+    });
   }
 
   cancelDelete() {
     if (this.deletingId() !== null) return;
+    this.impactSub?.unsubscribe();
+    this.impactSub = null;
+    this.impactLoading.set(false);
     this.deleteTarget.set(null);
   }
 
   confirmDelete(id: number) {
     if (this.deletingId() !== null) return;
+    if (this.impactLoading()) return;
+    const impact = this.deleteImpact();
     this.deletingId.set(id);
     this.message.set(null);
     this.movieService.deleteMovie(id).subscribe({
@@ -202,7 +234,11 @@ export class AdminPeliculasComponent implements OnInit {
         this.movies.update(list => list.filter(m => m.id !== id));
         this.deletingId.set(null);
         this.deleteTarget.set(null);
-        this.message.set({ type: 'success', text: 'Película eliminada.' });
+        const parts: string[] = [];
+        if (impact && impact.functions > 0) parts.push(`${impact.functions} ${impact.functions === 1 ? 'función' : 'funciones'}`);
+        if (impact && impact.ticketsSold > 0) parts.push(`${impact.ticketsSold} ${impact.ticketsSold === 1 ? 'entrada vendida' : 'entradas vendidas'}`);
+        const text = parts.length ? `Película eliminada junto con ${parts.join(' y ')}.` : 'Película eliminada.';
+        this.message.set({ type: 'success', text });
       },
       error: (err) => {
         this.deletingId.set(null);

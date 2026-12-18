@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,6 +26,10 @@ class MovieServiceTest {
 
     @Mock MovieRepository repository;
     @Mock CinemaFunctionRepository functionRepository;
+    @Mock org.example.repository.TicketRepository ticketRepository;
+    final java.time.LocalDateTime now = java.time.LocalDateTime.of(2030, 5, 1, 20, 0);
+    @Spy java.time.Clock clock = java.time.Clock.fixed(now.atZone(java.time.ZoneId.systemDefault()).toInstant(),
+            java.time.ZoneId.systemDefault());
     @InjectMocks MovieService service;
 
     @BeforeEach
@@ -44,40 +49,102 @@ class MovieServiceTest {
 
     // ---- delete ----
 
-    @Test
-    void deleteWithOneFunctionIsRejectedSingular() {
-        when(repository.findById(1L)).thenReturn(Optional.of(movie("Dune", 166, "SciFi", "+13")));
-        when(functionRepository.countByMovieId(1L)).thenReturn(1L);
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> service.deleteMovie(1L));
-        assertEquals("No se puede eliminar «Dune»: tiene 1 función programada. "
-                + "Eliminá o reprogramá sus funciones primero.", e.getMessage());
-        verify(repository, never()).deleteById(any());
+    private ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> captureLog() {
+        var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        appender.start();
+        ((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(MovieService.class)).addAppender(appender);
+        return appender;
     }
 
     @Test
-    void deleteWithSeveralFunctionsIsRejectedPlural() {
-        when(repository.findById(1L)).thenReturn(Optional.of(movie("Dune", 166, "SciFi", "+13")));
-        when(functionRepository.countByMovieId(1L)).thenReturn(3L);
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> service.deleteMovie(1L));
-        assertEquals("No se puede eliminar «Dune»: tiene 3 funciones programadas. "
-                + "Eliminá o reprogramá sus funciones primero.", e.getMessage());
-        verify(repository, never()).deleteById(any());
+    void deleteWithFunctionsAndTicketsCascadesInOrderAndReturnsMovie() {
+        Movie m = movie("Dune", 166, "SciFi", "+13");
+        when(repository.findById(1L)).thenReturn(Optional.of(m));
+        when(ticketRepository.deleteByMovieId(1L)).thenReturn(12);
+        when(functionRepository.deleteByMovieId(1L)).thenReturn(3);
+        assertSame(m, service.deleteMovie(1L, 7L).orElseThrow());
+        var order = inOrder(ticketRepository, functionRepository, repository);
+        order.verify(ticketRepository).deleteByMovieId(1L);
+        order.verify(functionRepository).deleteByMovieId(1L);
+        order.verify(repository).deleteById(1L);
     }
 
     @Test
     void deleteWithoutFunctionsDeletes() {
         Movie m = movie("Dune", 166, "SciFi", "+13");
         when(repository.findById(1L)).thenReturn(Optional.of(m));
-        when(functionRepository.countByMovieId(1L)).thenReturn(0L);
-        assertSame(m, service.deleteMovie(1L).orElseThrow());
+        assertSame(m, service.deleteMovie(1L, 7L).orElseThrow());
         verify(repository).deleteById(1L);
     }
 
     @Test
-    void deleteUnknownReturnsEmptyAndDoesNotDelete() {
+    void deleteUnknownReturnsEmptyAndDeletesNothing() {
         when(repository.findById(9L)).thenReturn(Optional.empty());
-        assertTrue(service.deleteMovie(9L).isEmpty());
+        assertTrue(service.deleteMovie(9L, 7L).isEmpty());
         verify(repository, never()).deleteById(any());
+        verify(ticketRepository, never()).deleteByMovieId(any());
+        verify(functionRepository, never()).deleteByMovieId(any());
+    }
+
+    @Test
+    void failureWhileDeletingFunctionsPropagatesAndMovieIsNotDeleted() {
+        when(repository.findById(1L)).thenReturn(Optional.of(movie("Dune", 166, "SciFi", "+13")));
+        when(functionRepository.deleteByMovieId(1L)).thenThrow(new IllegalStateException("boom"));
+        assertThrows(IllegalStateException.class, () -> service.deleteMovie(1L, 7L));
+        verify(repository, never()).deleteById(any());
+    }
+
+    @Test
+    void deleteMovieIsTransactionalSoAFailureRollsEverythingBack() throws Exception {
+        // Atomicity comes from Spring's proxy honoring this annotation (checked live against PostgreSQL).
+        assertNotNull(MovieService.class.getMethod("deleteMovie", Long.class, Long.class)
+                .getAnnotation(org.springframework.transaction.annotation.Transactional.class));
+        assertTrue(MovieService.class.getMethod("getDeleteImpact", Long.class)
+                .getAnnotation(org.springframework.transaction.annotation.Transactional.class).readOnly());
+    }
+
+    @Test
+    void deleteWritesAuditLineWithActorTitleAndCountsOnly() {
+        var appender = captureLog();
+        try {
+            when(repository.findById(1L)).thenReturn(Optional.of(movie("Dune", 166, "SciFi", "+13")));
+            when(ticketRepository.deleteByMovieId(1L)).thenReturn(12);
+            when(functionRepository.deleteByMovieId(1L)).thenReturn(3);
+            service.deleteMovie(1L, 7L);
+            assertEquals(1, appender.list.size());
+            assertEquals(ch.qos.logback.classic.Level.INFO, appender.list.get(0).getLevel());
+            assertEquals("Admin 7 eliminó la película 1 («Dune»): se eliminaron 3 funciones y 12 entradas vendidas",
+                    appender.list.get(0).getFormattedMessage());
+        } finally {
+            ((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(MovieService.class)).detachAppender(appender);
+        }
+    }
+
+    // ---- delete impact ----
+
+    @Test
+    void impactUnknownIsEmpty() {
+        when(repository.findById(9L)).thenReturn(Optional.empty());
+        assertTrue(service.getDeleteImpact(9L).isEmpty());
+    }
+
+    @Test
+    void impactCombinesCountsAndUsesClockNowWithoutDeleting() {
+        when(repository.findById(1L)).thenReturn(Optional.of(movie("Dune", 166, "SciFi", "+13")));
+        when(functionRepository.countFunctionsByMovieId(1L, now)).thenReturn(new org.example.dto.TotalAndUpcoming(4, 1));
+        when(ticketRepository.countTicketsByMovieId(1L, now)).thenReturn(new org.example.dto.TotalAndUpcoming(9, 2));
+        assertEquals(new org.example.dto.MovieImpactDTO(4, 1, 9, 2), service.getDeleteImpact(1L).orElseThrow());
+        verify(repository, never()).deleteById(any());
+        verify(ticketRepository, never()).deleteByMovieId(any());
+        verify(functionRepository, never()).deleteByMovieId(any());
+    }
+
+    @Test
+    void impactZeroCases() {
+        when(repository.findById(1L)).thenReturn(Optional.of(movie("Dune", 166, "SciFi", "+13")));
+        when(functionRepository.countFunctionsByMovieId(1L, now)).thenReturn(new org.example.dto.TotalAndUpcoming(0, 0));
+        when(ticketRepository.countTicketsByMovieId(1L, now)).thenReturn(new org.example.dto.TotalAndUpcoming(0, 0));
+        assertEquals(new org.example.dto.MovieImpactDTO(0, 0, 0, 0), service.getDeleteImpact(1L).orElseThrow());
     }
 
     // ---- create ----

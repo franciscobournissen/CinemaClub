@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { CinemaFunction } from '../models/cinema-function.model';
+import { CinemaFunction, FunctionImpact } from '../models/cinema-function.model';
 import { FunctionCheckRequest, FunctionCheckResponse, FunctionUpdateRequest, NewFunction } from '../models/function-check.model';
 import { OccupiedSeat } from '../models/ticket.model';
 
@@ -32,6 +32,10 @@ export class FunctionService {
 
   updateFunction(id: number, req: FunctionUpdateRequest): Observable<CinemaFunction> {
     return this.http.put<CinemaFunction>(`${this.apiUrl}/${id}`, req);
+  }
+
+  getImpact(id: number): Observable<FunctionImpact> {
+    return this.http.get<FunctionImpact>(`${this.apiUrl}/${id}/impact`);
   }
 
   deleteFunction(id: number): Observable<CinemaFunction> {

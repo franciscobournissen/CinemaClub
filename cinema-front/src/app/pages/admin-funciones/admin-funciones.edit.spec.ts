@@ -21,6 +21,7 @@ function setup(fn: Record<string, unknown> = {}) {
     checkFunction: vi.fn(() => of({ endTime: '2099-12-20T23:05:00', errors: [], ticketsSold: 0 })),
     createFunction: vi.fn(() => of(upcoming)),
     updateFunction: vi.fn(() => of(upcoming)),
+    getImpact: vi.fn(() => of({ ticketsSold: 0, started: false })),
     deleteFunction: vi.fn(() => of(upcoming)),
     ...fn
   };

@@ -4,6 +4,7 @@ import org.example.model.CinemaFunction;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +15,18 @@ import java.util.List;
 public interface CinemaFunctionRepository extends JpaRepository<CinemaFunction, Long> {
     long countByRoomId(Long roomId);
     long countByMovieId(Long movieId);
+
+    /** Hard-deletes every function of a movie (its tickets must be deleted first); returns the row count. */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from CinemaFunction f where f.movie.id = :movieId")
+    int deleteByMovieId(@Param("movieId") Long movieId);
+
+    /** Functions of a movie, and those starting after {@code now}, in one query. */
+    @Query("select new org.example.dto.TotalAndUpcoming(count(f), "
+            + "coalesce(sum(case when f.startTime > :now then 1L else 0L end), 0L)) "
+            + "from CinemaFunction f where f.movie.id = :movieId")
+    org.example.dto.TotalAndUpcoming countFunctionsByMovieId(@Param("movieId") Long movieId,
+                                                             @Param("now") LocalDateTime now);
 
     /**
      * Functions of a room that could overlap a candidate interval ending at {@code newEnd}, with the movie

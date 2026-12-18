@@ -18,6 +18,7 @@ function setup(fn: Record<string, unknown> = {}) {
     checkFunction: vi.fn(() => of({ endTime: '2099-12-20T23:05:00', errors: [], ticketsSold: 2 })),
     createFunction: vi.fn(() => of(upcoming)),
     updateFunction: vi.fn(() => of(upcoming)),
+    getImpact: vi.fn(() => of({ ticketsSold: 0, started: false })),
     deleteFunction: vi.fn(() => of(upcoming)),
     ...fn
   };
@@ -220,5 +221,105 @@ describe('AdminFunciones delete modal', () => {
     expect((modal()!.querySelector('.btn-confirm-yes') as HTMLButtonElement).disabled).toBe(true);
     expect((modal()!.querySelector('.btn-confirm-no') as HTMLButtonElement).disabled).toBe(true);
     expect(fs.deleteFunction).toHaveBeenCalledTimes(1);
+  });
+
+  describe('impact', () => {
+    const openDelete = async (fn: Record<string, unknown> = {}) => {
+      const s = setup(fn);
+      s.q<HTMLButtonElement>('.btn-delete').click();
+      s.fixture.detectChanges();
+      await s.fixture.whenStable();
+      s.fixture.detectChanges();
+      return s;
+    };
+    const yes = (m: HTMLElement) => m.querySelector('.btn-confirm-yes') as HTMLButtonElement;
+    const text = (m: HTMLElement) => m.textContent!.replace(/\s+/g, ' ');
+
+    it('loading: opens immediately, shows the checking text and disables confirm', () => {
+      const pending = new Subject<unknown>();
+      const { q, fixture, modal, fs } = setup({ getImpact: vi.fn(() => pending) });
+      q<HTMLButtonElement>('.btn-delete').click();
+      fixture.detectChanges();
+      expect(fs.getImpact).toHaveBeenCalledWith(11);
+      expect(text(modal()!)).toContain('Verificando entradas vendidas…');
+      expect(yes(modal()!).disabled).toBe(true);
+      yes(modal()!).click();
+      expect(fs.deleteFunction).not.toHaveBeenCalled();
+    });
+
+    it('0 tickets: plain body, no warning', async () => {
+      const { modal } = await openDelete();
+      expect(text(modal()!)).toContain('Esta acción no se puede deshacer.');
+      expect(modal()!.querySelector('.dialog-warnings')).toBeNull();
+      expect(yes(modal()!).disabled).toBe(false);
+    });
+
+    it('N tickets on an upcoming function: warning, upcoming line, question', async () => {
+      const { modal } = await openDelete({ getImpact: vi.fn(() => of({ ticketsSold: 3, started: false })) });
+      const w = modal()!.querySelector('.dialog-warnings')!;
+      expect(w.getAttribute('role')).toBe('alert');
+      const t = text(w as HTMLElement);
+      expect(t).toContain('¡Atención! Esta función tiene 3 entradas vendidas.');
+      expect(t).toContain('Si la eliminás, esas entradas también se eliminarán y los clientes las perderán de «Mis tickets».');
+      expect(t).toContain('La función todavía no empezó: los clientes ya pagaron estas entradas.');
+      expect(t).not.toContain('ya finalizó');
+      expect(text(modal()!)).toContain('¿Desea eliminarla?');
+      expect(modal()!.querySelector('.dialog-title')!.textContent).toContain('¿Eliminar función?');
+      expect(document.activeElement).toBe(modal()!.querySelector('.btn-confirm-no'));
+    });
+
+    it('1 ticket on a started function: singular and finished line', async () => {
+      const { modal } = await openDelete({ getImpact: vi.fn(() => of({ ticketsSold: 1, started: true })) });
+      const t = text(modal()!);
+      expect(t).toContain('Esta función tiene 1 entrada vendida.');
+      expect(t).toContain('La función ya finalizó o está en curso.');
+      expect(t).not.toContain('todavía no empezó');
+    });
+
+    it('confirm deletes once and reports the ticket count', async () => {
+      const { modal, fixture, fs, el } = await openDelete({ getImpact: vi.fn(() => of({ ticketsSold: 4, started: true })) });
+      yes(modal()!).click();
+      fixture.detectChanges();
+      expect(fs.deleteFunction).toHaveBeenCalledTimes(1);
+      expect(modal()).toBeNull();
+      expect(el.querySelector('.alert-success')!.textContent).toContain('Función eliminada junto con 4 entradas vendidas.');
+    });
+
+    it('confirm with 0 tickets says "Función eliminada."', async () => {
+      const { modal, fixture, el } = await openDelete();
+      yes(modal()!).click();
+      fixture.detectChanges();
+      expect(el.querySelector('.alert-success')!.textContent!.trim()).toBe('Función eliminada.');
+    });
+
+    it('Cancelar and Escape call nothing', async () => {
+      const { modal, q, fixture, escape, fs } = await openDelete({ getImpact: vi.fn(() => of({ ticketsSold: 2, started: false })) });
+      q<HTMLButtonElement>('.btn-confirm-no').click();
+      fixture.detectChanges();
+      expect(modal()).toBeNull();
+      q<HTMLButtonElement>('.btn-delete').click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      escape();
+      expect(modal()).toBeNull();
+      expect(fs.deleteFunction).not.toHaveBeenCalled();
+    });
+
+    it('impact failure shows the fallback and still allows deleting', async () => {
+      const { modal, fixture, fs } = await openDelete({ getImpact: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))) });
+      expect(text(modal()!)).toContain('No pudimos verificar si tiene entradas vendidas. Si continuás, se eliminarán también las entradas que tenga.');
+      expect(yes(modal()!).disabled).toBe(false);
+      yes(modal()!).click();
+      fixture.detectChanges();
+      expect(fs.deleteFunction).toHaveBeenCalledTimes(1);
+    });
+
+    it('impact 404 closes the modal, removes the row and shows the message', async () => {
+      const { modal, el, fs } = await openDelete({ getImpact: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))) });
+      expect(modal()).toBeNull();
+      expect(el.querySelectorAll('.function-row')).toHaveLength(0);
+      expect(el.querySelector('.alert-error')!.textContent).toContain('La función ya no existe.');
+      expect(fs.deleteFunction).not.toHaveBeenCalled();
+    });
   });
 });

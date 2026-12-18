@@ -3,7 +3,16 @@ package org.example.service;
 import org.example.model.Movie;
 import org.example.repository.CinemaFunctionRepository;
 import org.example.repository.MovieRepository;
+import org.example.dto.MovieImpactDTO;
+import org.example.dto.TotalAndUpcoming;
+import org.example.repository.TicketRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -17,11 +26,18 @@ public class MovieService {
 
     private final MovieRepository repository;
 
-    private final CinemaFunctionRepository functionRepository;
+    private static final Logger log = LoggerFactory.getLogger(MovieService.class);
 
-    public MovieService(MovieRepository repository, CinemaFunctionRepository functionRepository) {
+    private final CinemaFunctionRepository functionRepository;
+    private final TicketRepository ticketRepository;
+    private final Clock clock;
+
+    public MovieService(MovieRepository repository, CinemaFunctionRepository functionRepository,
+                        TicketRepository ticketRepository, Clock clock) {
         this.repository = repository;
         this.functionRepository = functionRepository;
+        this.ticketRepository = ticketRepository;
+        this.clock = clock;
     }
 
     public List<Movie> getAllMovies() {
@@ -95,16 +111,33 @@ public class MovieService {
         return new ArrayList<>(unique.values());
     }
 
-    public Optional<Movie> deleteMovie(Long id) {
+    /** Read-only dry run for the delete warning; empty when the movie does not exist. */
+    @Transactional(readOnly = true)
+    public Optional<MovieImpactDTO> getDeleteImpact(Long id) {
+        if (repository.findById(id).isEmpty()) {
+            return Optional.empty();
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        TotalAndUpcoming functions = functionRepository.countFunctionsByMovieId(id, now);
+        TotalAndUpcoming tickets = ticketRepository.countTicketsByMovieId(id, now);
+        return Optional.of(new MovieImpactDTO(functions.total(), functions.upcoming(),
+                tickets.total(), tickets.upcoming()));
+    }
+
+    /**
+     * Always allowed: in ONE transaction hard-deletes the tickets of every function of the movie,
+     * then those functions, then the movie (any failure rolls everything back).
+     * Empty when the movie does not exist.
+     */
+    @Transactional
+    public Optional<Movie> deleteMovie(Long id, Long actorId) {
         Optional<Movie> movieToDelete = repository.findById(id);
         if (movieToDelete.isPresent()) {
-            long functions = functionRepository.countByMovieId(id);
-            if (functions > 0) {
-                throw new IllegalStateException("No se puede eliminar «" + movieToDelete.get().getTitle()
-                        + "»: tiene " + functions + (functions == 1 ? " función programada" : " funciones programadas")
-                        + ". Eliminá o reprogramá sus funciones primero.");
-            }
+            int tickets = ticketRepository.deleteByMovieId(id);
+            int functions = functionRepository.deleteByMovieId(id);
             repository.deleteById(id);
+            log.info("Admin {} eliminó la película {} («{}»): se eliminaron {} funciones y {} entradas vendidas",
+                    actorId, id, movieToDelete.get().getTitle(), functions, tickets);
         }
         return movieToDelete;
     }
