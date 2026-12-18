@@ -5,7 +5,7 @@ export interface Movie {
     title: string;
     description?: string;
     lengthMin: number;
-    genre: string;
+    genres: string[];
     classification: string;
 }
 
@@ -13,6 +13,6 @@ export interface NewMovie {
     title: string;
     description?: string;
     lengthMin: number;
-    genre: string;
+    genres: string[];
     classification?: string;
 }

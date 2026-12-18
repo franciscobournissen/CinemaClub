@@ -23,13 +23,34 @@
         <input id="movie-title" type="text" maxlength="100" required [value]="title()" (input)="title.set($any($event.target).value)" />
       </div>
       <div class="field">
-        <label for="movie-genre">Género</label>
-        <input id="movie-genre" type="text" list="genre-options" required [value]="genre()" (input)="genre.set($any($event.target).value)" />
+        <label for="movie-genre">Géneros</label>
+        <div class="genre-entry">
+          <input id="movie-genre" type="text" list="genre-options" autocomplete="off" aria-describedby="genre-hint"
+                 [attr.maxlength]="maxGenreLength + 1" [disabled]="genresFull()"
+                 [value]="genreInput()" (input)="onGenreInput($any($event.target).value)" (keydown)="onGenreKeydown($event)" />
+          <button type="button" class="btn btn-secondary btn-add-genre" [disabled]="genresFull() || !genreInput().trim()" (click)="addGenre()">Agregar</button>
+        </div>
         <datalist id="genre-options">
-          @for (g of genres; track g) {
+          @for (g of suggestedGenres; track g) {
             <option [value]="g"></option>
           }
         </datalist>
+        @if (genres().length) {
+          <ul class="genre-chips" aria-label="Géneros agregados">
+            @for (g of genres(); track g; let i = $index) {
+              <li class="genre-chip">
+                <span>{{ g }}</span>
+                <button type="button" class="chip-remove" [attr.aria-label]="'Quitar género ' + g" (click)="removeGenre(i)">×</button>
+              </li>
+            }
+          </ul>
+        }
+        <small id="genre-hint" class="hint genre-count" aria-live="polite">
+          {{ genres().length }} de {{ maxGenres }} géneros
+          @if (genresFull()) { · Máximo {{ maxGenres }} géneros }
+          @if (genreHint()) { · {{ genreHint() }} }
+        </small>
+        <small class="hint">Escribí o elegí un género y agregalo con Enter, coma o el botón.</small>
       </div>
       <div class="field">
         <label for="movie-length">Duración (min)</label>
@@ -43,6 +64,7 @@
           }
         </select>
         <small class="hint">Terror se marca como +18 automáticamente.</small>
+        <small class="hint horror-notice" aria-live="polite">@if (hasHorror()) {Al incluir Terror, la clasificación será +18.}</small>
       </div>
       <div class="field field-wide">
         <label for="movie-desc">Descripción (opcional)</label>
@@ -78,7 +100,7 @@
           @for (m of movies(); track m.id) {
             <tr class="movie-row">
               <td>{{ m.title }}</td>
-              <td>{{ m.genre }}</td>
+              <td class="movie-genres">{{ genresText(m) }}</td>
               <td>{{ m.lengthMin }} min</td>
               <td>{{ m.classification }}</td>
               <td class="actions">

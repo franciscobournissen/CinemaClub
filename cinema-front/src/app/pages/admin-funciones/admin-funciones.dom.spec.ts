@@ -6,7 +6,7 @@ import { FunctionService } from '../../services/function.service';
 import { MovieService } from '../../services/movie.service';
 import { RoomService } from '../../services/room.service';
 
-const dune = { id: 1, title: 'Dune', lengthMin: 155, genre: 'Ciencia ficción', classification: 'ATP' };
+const dune = { id: 1, title: 'Dune', lengthMin: 155, genres: ['Ciencia ficción'], classification: 'ATP' };
 const roomA = { id: 5, name: 'Sala A - IMAX', totalRows: 10, totalCols: 12 };
 
 function setup(errors: string[], room: object = roomA) {

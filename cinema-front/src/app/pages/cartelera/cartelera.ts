@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { MovieService } from '../../services/movie.service';
 import { FunctionService } from '../../services/function.service';
 import { Movie } from '../../models/movie.model';
+import { formatGenres } from '../../utils/genres';
 import { CinemaFunction } from '../../models/cinema-function.model';
 import { NOW, isUpcoming } from '../../utils/function-time';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
@@ -18,6 +19,7 @@ import { PricePipe } from '../../pipes/price.pipe';
 })
 export class CarteleraComponent implements OnInit {
 
+  readonly genresText = formatGenres;
   movies = signal<Movie[]>([]);
   selectedMovieId = signal<number | null>(null);
   selectedMovieTitle = signal<string | null>(null);

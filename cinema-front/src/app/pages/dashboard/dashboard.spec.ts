@@ -25,12 +25,12 @@ function summary(over: Partial<SalesSummary> = {}): SalesSummary {
   };
 }
 
-function setup(s: SalesSummary): ComponentFixture<DashboardComponent> {
+function setup(s: SalesSummary, movies: unknown[] = []): ComponentFixture<DashboardComponent> {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       { provide: NOW, useValue: () => NOW_DATE },
-      { provide: MovieService, useValue: { getMovies: () => of([]) } },
+      { provide: MovieService, useValue: { getMovies: () => of(movies) } },
       { provide: FunctionService, useValue: { getAllFunctions: () => of([]) } },
       { provide: UserService, useValue: { getUsers: () => of([]) } },
       { provide: TicketService, useValue: { getSalesSummary: () => of(s) } }
@@ -115,5 +115,11 @@ describe('DashboardComponent', () => {
 
   it('formatMoney agrupa miles', () => {
     expect(formatMoney(1500)).toBe('$1.500');
+  });
+
+  it('muestra todos los géneros de cada película en cartelera', () => {
+    const f = setup(summary(), [{ id: 1, title: 'Avengers', genres: ['Acción', 'Ciencia ficción'], lengthMin: 176, classification: '+13' }]);
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('.movie-genre')!.textContent!.trim()).toBe('Acción · Ciencia ficción');
   });
 });

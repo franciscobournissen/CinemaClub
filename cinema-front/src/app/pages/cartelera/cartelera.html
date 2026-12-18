@@ -8,7 +8,10 @@
         <div class="movie-card-body">
           <h2 class="movie-title">{{ movie.title }}</h2>
           <p class="movie-meta">
-            {{ movie.genre }} · {{ movie.lengthMin }} min · {{ movie.classification }}
+            @if (genresText(movie)) {
+              {{ genresText(movie) }} ·
+            }
+            {{ movie.lengthMin }} min · {{ movie.classification }}
           </p>
         </div>
         <button class="btn btn-primary" (click)="loadFunctionsForMovie(movie)">

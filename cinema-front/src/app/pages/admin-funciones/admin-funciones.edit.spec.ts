@@ -8,8 +8,8 @@ import { MovieService } from '../../services/movie.service';
 import { RoomService } from '../../services/room.service';
 import { NOW } from '../../utils/function-time';
 
-const dune = { id: 1, title: 'Dune', lengthMin: 155, genre: 'Ciencia ficción', classification: 'ATP' };
-const alien = { id: 2, title: 'Alien', lengthMin: 117, genre: 'Terror', classification: '+16' };
+const dune = { id: 1, title: 'Dune', lengthMin: 155, genres: ['Ciencia ficción'], classification: 'ATP' };
+const alien = { id: 2, title: 'Alien', lengthMin: 117, genres: ['Terror'], classification: '+16' };
 const room2 = { id: 5, name: 'Sala 2', totalRows: 10, totalCols: 12 };
 const imax = { id: 6, name: 'Sala IMAX', totalRows: 15, totalCols: 20 };
 const past = { id: 10, movie: dune, room: room2, startTime: '2020-01-01T20:00:00', price: 3000 };

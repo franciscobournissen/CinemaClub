@@ -23,7 +23,7 @@ describe('MovieService', () => {
   it('createMovie POSTs the payload to /movies', () => {
     const { service, http } = setup();
     let result: unknown;
-    const payload = { title: 'Dune', genre: 'Ciencia ficción', lengthMin: 155 };
+    const payload = { title: 'Dune', genres: ['Ciencia ficción', 'Aventura'], lengthMin: 155 };
     service.createMovie(payload).subscribe(r => (result = r));
     const req = http.expectOne(`${environment.apiUrl}/movies`);
     expect(req.request.method).toBe('POST');
