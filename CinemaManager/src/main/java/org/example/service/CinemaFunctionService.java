@@ -7,11 +7,15 @@ import org.example.repository.CinemaRoomRepository;
 import org.example.repository.MovieRepository;
 import org.example.repository.TicketRepository;
 import org.example.dto.SeatDTO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import org.example.dto.FunctionCheckRequest;
 import org.example.dto.FunctionCheckResponse;
 import org.example.dto.FunctionUpdateRequest;
+import org.example.dto.FunctionImpactDTO;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -25,6 +29,8 @@ public class CinemaFunctionService {
 
     /** Minutes the room needs after each function before the next one can start. */
     public static final int CLEANING_BUFFER_MIN = 15;
+
+    private static final Logger log = LoggerFactory.getLogger(CinemaFunctionService.class);
 
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DAY_HOUR = DateTimeFormatter.ofPattern("dd/MM HH:mm");
@@ -254,17 +260,27 @@ public class CinemaFunctionService {
         return Optional.of(functionRepository.save(f));
     }
 
-    public Optional<CinemaFunction> deleteFunction(Long id) {
+    /** Read-only dry run for the delete warning; empty when the function does not exist. */
+    @Transactional(readOnly = true)
+    public Optional<FunctionImpactDTO> getDeleteImpact(Long id) {
+        return functionRepository.findById(id).map(f -> new FunctionImpactDTO(
+                ticketRepository.countByFunctionId(id),
+                !f.getStartTime().isAfter(LocalDateTime.now(clock))));
+    }
+
+    /**
+     * Always allowed: hard-deletes the function's tickets and then the function in ONE transaction
+     * (any failure rolls everything back). Empty when the function does not exist.
+     */
+    @Transactional
+    public Optional<CinemaFunction> deleteFunction(Long id, Long actorId) {
         Optional<CinemaFunction> function = functionRepository.findById(id);
         if (function.isPresent()) {
             CinemaFunction f = function.get();
-            long tickets = ticketRepository.countByFunctionId(id);
-            if (tickets > 0) {
-                throw new IllegalStateException("No se puede eliminar la función de «" + f.getMovie().getTitle()
-                        + "» del " + f.getStartTime().format(DAY_HOUR) + " en " + f.getRoom().getName()
-                        + ": tiene " + tickets + (tickets == 1 ? " entrada vendida." : " entradas vendidas."));
-            }
+            int tickets = ticketRepository.deleteByFunctionId(id);
             functionRepository.deleteById(id);
+            log.info("Admin {} eliminó la función {} («{}»): se eliminaron {} entradas vendidas",
+                    actorId, id, f.getMovie().getTitle(), tickets);
         }
         return function;
     }

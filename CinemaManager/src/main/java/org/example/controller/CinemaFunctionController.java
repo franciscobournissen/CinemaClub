@@ -2,7 +2,10 @@ package org.example.controller;
 
 import org.example.model.CinemaFunction;
 import org.example.service.CinemaFunctionService;
+import org.example.dto.FunctionImpactDTO;
+import org.example.security.AuthUser;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import org.example.dto.FunctionCheckRequest;
@@ -51,9 +54,16 @@ public class CinemaFunctionController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    @GetMapping("/{id}/impact")
+    public ResponseEntity<FunctionImpactDTO> getDeleteImpact(@PathVariable Long id) {
+        return service.getDeleteImpact(id).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @DeleteMapping("/{id}")
-    public ResponseEntity<CinemaFunction> deleteFunction(@PathVariable Long id) {
-        Optional<CinemaFunction> deleted = service.deleteFunction(id);
+    public ResponseEntity<CinemaFunction> deleteFunction(@PathVariable Long id,
+                                                         @AuthenticationPrincipal AuthUser authUser) {
+        Optional<CinemaFunction> deleted = service.deleteFunction(id, authUser == null ? null : authUser.id());
         return deleted.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

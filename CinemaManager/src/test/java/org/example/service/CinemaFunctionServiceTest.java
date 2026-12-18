@@ -289,33 +289,116 @@ class CinemaFunctionServiceTest {
         verify(functionRepository, never()).save(any());
     }
 
+    private ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> captureLog() {
+        var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        appender.start();
+        ((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(CinemaFunctionService.class)).addAppender(appender);
+        return appender;
+    }
+
+    private void stopLog(ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender) {
+        ((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(CinemaFunctionService.class)).detachAppender(appender);
+    }
+
+    @Test
+    void deleteWithTicketsDeletesTicketsBeforeFunction() {
+        CinemaFunction f = existing(movie(1, "Dune", 120), room(1, "Sala 1"), base);
+        when(functionRepository.findById(5L)).thenReturn(Optional.of(f));
+        when(ticketRepository.deleteByFunctionId(5L)).thenReturn(3);
+        assertSame(f, service.deleteFunction(5L, 1L).orElseThrow());
+        var order = inOrder(ticketRepository, functionRepository);
+        order.verify(ticketRepository).deleteByFunctionId(5L);
+        order.verify(functionRepository).deleteById(5L);
+    }
+
+    @Test
+    void deletePastFunctionWithTicketsIsAllowed() {
+        CinemaFunction f = existing(movie(1, "Dune", 120), room(1, "Sala 1"), now.minusDays(30));
+        when(functionRepository.findById(5L)).thenReturn(Optional.of(f));
+        when(ticketRepository.deleteByFunctionId(5L)).thenReturn(7);
+        assertSame(f, service.deleteFunction(5L, 1L).orElseThrow());
+        var order = inOrder(ticketRepository, functionRepository);
+        order.verify(ticketRepository).deleteByFunctionId(5L);
+        order.verify(functionRepository).deleteById(5L);
+    }
+
     @Test
     void deleteWithoutTicketsDeletes() {
         CinemaFunction f = existing(movie(1, "Dune", 120), room(1, "Sala 1"), base);
         when(functionRepository.findById(5L)).thenReturn(Optional.of(f));
-        when(ticketRepository.countByFunctionId(5L)).thenReturn(0L);
-        assertEquals(Optional.of(f), service.deleteFunction(5L));
+        when(ticketRepository.deleteByFunctionId(5L)).thenReturn(0);
+        assertEquals(Optional.of(f), service.deleteFunction(5L, 1L));
         verify(functionRepository).deleteById(5L);
     }
 
     @Test
-    void deleteMissingReturnsEmpty() {
+    void deleteMissingReturnsEmptyAndTouchesNothing() {
         when(functionRepository.findById(5L)).thenReturn(Optional.empty());
-        assertTrue(service.deleteFunction(5L).isEmpty());
+        assertTrue(service.deleteFunction(5L, 1L).isEmpty());
         verify(functionRepository, never()).deleteById(any());
+        verify(ticketRepository, never()).deleteByFunctionId(any());
     }
 
     @Test
-    void deleteWithTicketsIsBlockedSingularAndPlural() {
-        LocalDateTime t = LocalDateTime.of(2030, 12, 20, 20, 0);
-        CinemaFunction f = existing(movie(1, "Dune", 120), room(1, "Sala 1"), t);
+    void deleteFunctionIsTransactionalSoAFailureRollsEverythingBack() throws Exception {
+        // Atomicity comes from Spring's proxy honoring this annotation (checked live against PostgreSQL).
+        assertNotNull(CinemaFunctionService.class.getMethod("deleteFunction", Long.class, Long.class)
+                .getAnnotation(org.springframework.transaction.annotation.Transactional.class));
+        assertTrue(CinemaFunctionService.class.getMethod("getDeleteImpact", Long.class)
+                .getAnnotation(org.springframework.transaction.annotation.Transactional.class).readOnly());
+    }
+
+    @Test
+    void deleteFailureOnFunctionPropagatesSoTheTransactionRollsBack() {
+        CinemaFunction f = existing(movie(1, "Dune", 120), room(1, "Sala 1"), base);
         when(functionRepository.findById(5L)).thenReturn(Optional.of(f));
-        when(ticketRepository.countByFunctionId(5L)).thenReturn(3L);
-        assertEquals("No se puede eliminar la función de «Dune» del 20/12 20:00 en Sala 1: tiene 3 entradas vendidas.",
-                assertThrows(IllegalStateException.class, () -> service.deleteFunction(5L)).getMessage());
-        when(ticketRepository.countByFunctionId(5L)).thenReturn(1L);
-        assertEquals("No se puede eliminar la función de «Dune» del 20/12 20:00 en Sala 1: tiene 1 entrada vendida.",
-                assertThrows(IllegalStateException.class, () -> service.deleteFunction(5L)).getMessage());
+        doThrow(new IllegalStateException("boom")).when(functionRepository).deleteById(5L);
+        assertThrows(IllegalStateException.class, () -> service.deleteFunction(5L, 1L));
+    }
+
+    @Test
+    void deleteWritesAuditLineWithActorTitleAndCountsOnly() {
+        var appender = captureLog();
+        try {
+            CinemaFunction f = existing(movie(1, "Dune", 120), room(1, "Sala 1"), base);
+            when(functionRepository.findById(5L)).thenReturn(Optional.of(f));
+            when(ticketRepository.deleteByFunctionId(5L)).thenReturn(4);
+            service.deleteFunction(5L, 9L);
+            assertEquals(1, appender.list.size());
+            assertEquals(ch.qos.logback.classic.Level.INFO, appender.list.get(0).getLevel());
+            assertEquals("Admin 9 eliminó la función 5 («Dune»): se eliminaron 4 entradas vendidas",
+                    appender.list.get(0).getFormattedMessage());
+            when(functionRepository.findById(6L)).thenReturn(Optional.empty());
+            service.deleteFunction(6L, 9L);
+            assertEquals(1, appender.list.size());
+        } finally {
+            stopLog(appender);
+        }
+    }
+
+    // ---- delete impact ----
+
+    @Test
+    void impactUnknownIsEmpty() {
+        when(functionRepository.findById(5L)).thenReturn(Optional.empty());
+        assertTrue(service.getDeleteImpact(5L).isEmpty());
+    }
+
+    @Test
+    void impactStartedBoundaryIsInclusiveAtStartTime() {
+        CinemaFunction atStart = existing(movie(1, "Dune", 120), room(1, "Sala 1"), now);
+        CinemaFunction justAfter = existing(movie(1, "Dune", 120), room(1, "Sala 1"), now.plusSeconds(1));
+        CinemaFunction past = existing(movie(1, "Dune", 120), room(1, "Sala 1"), now.minusDays(1));
+        when(functionRepository.findById(1L)).thenReturn(Optional.of(atStart));
+        when(functionRepository.findById(2L)).thenReturn(Optional.of(justAfter));
+        when(functionRepository.findById(3L)).thenReturn(Optional.of(past));
+        when(ticketRepository.countByFunctionId(1L)).thenReturn(2L);
+        when(ticketRepository.countByFunctionId(2L)).thenReturn(0L);
+        when(ticketRepository.countByFunctionId(3L)).thenReturn(5L);
+        assertEquals(new org.example.dto.FunctionImpactDTO(2, true), service.getDeleteImpact(1L).orElseThrow());
+        assertEquals(new org.example.dto.FunctionImpactDTO(0, false), service.getDeleteImpact(2L).orElseThrow());
+        assertEquals(new org.example.dto.FunctionImpactDTO(5, true), service.getDeleteImpact(3L).orElseThrow());
+        verify(ticketRepository, never()).deleteByFunctionId(any());
         verify(functionRepository, never()).deleteById(any());
     }
 
