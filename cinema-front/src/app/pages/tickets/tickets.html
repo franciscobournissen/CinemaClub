@@ -43,7 +43,10 @@
                 class="seat"
                 [class.seat-taken]="isOccupied(row, col)"
                 [class.seat-selected]="isSelected(row, col)"
-                [disabled]="isOccupied(row, col)"
+                [class.seat-off]="isDisabledSeat(row, col)"
+                [attr.title]="isDisabledSeat(row, col) ? 'Fuera de servicio' : null"
+                [attr.aria-label]="isDisabledSeat(row, col) ? 'Fila ' + row + ', Butaca ' + col + ', fuera de servicio' : null"
+                [disabled]="isOccupied(row, col) || isDisabledSeat(row, col)"
                 (click)="selectSeat(row, col)"
               >
                 {{ row }}-{{ col }}
@@ -56,6 +59,7 @@
           <span><span class="seat-swatch"></span> Disponible</span>
           <span><span class="seat-swatch seat-swatch-selected"></span> Seleccionado</span>
           <span><span class="seat-swatch seat-swatch-taken"></span> Ocupado</span>
+          <span><span class="seat-swatch seat-swatch-off"></span> Fuera de servicio</span>
         </div>
 
         <button

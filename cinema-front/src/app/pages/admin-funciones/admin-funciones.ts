@@ -11,6 +11,7 @@ import { FunctionCheckResponse } from '../../models/function-check.model';
 import { extractErrorMessage } from '../../models/api-error.model';
 import { formatPrice } from '../../utils/price';
 import { NOW, isUpcoming } from '../../utils/function-time';
+import { roomCapacity } from '../../utils/room-capacity';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 
 function pad(n: number) {
@@ -74,6 +75,8 @@ export class AdminFuncionesComponent implements OnInit {
     [...this.functions()].sort((a, b) => a.startTime.localeCompare(b.startTime)));
 
   selectedMovie = computed(() => this.movies().find(m => m.id === this.movieId()) ?? null);
+  capacityOf = roomCapacity;
+
   selectedRoom = computed(() => this.rooms().find(r => r.id === this.roomId()) ?? null);
 
   valid = computed(() => {

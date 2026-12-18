@@ -36,7 +36,7 @@
           <select id="fn-room" required (change)="onRoom($any($event.target).value)">
             <option value="" [selected]="roomId() === null">Elegí una sala</option>
             @for (r of rooms(); track r.id) {
-              <option [value]="r.id" [selected]="roomId() === r.id">{{ r.name | roomLabel }} ({{ r.totalRows }} x {{ r.totalCols }})</option>
+              <option [value]="r.id" [selected]="roomId() === r.id">{{ r.name | roomLabel }} · {{ capacityOf(r) }} butacas ({{ r.totalRows }} x {{ r.totalCols }})</option>
             }
           </select>
         </div>
@@ -78,7 +78,7 @@
           <dt>Película</dt>
           <dd>{{ selectedMovie()?.title }} ({{ selectedMovie()?.lengthMin }} min)</dd>
           <dt>Sala</dt>
-          <dd>{{ selectedRoom()?.name | roomLabel }} · capacidad {{ (selectedRoom()?.totalRows ?? 0) * (selectedRoom()?.totalCols ?? 0) }} butacas ({{ selectedRoom()?.totalRows }} x {{ selectedRoom()?.totalCols }})</dd>
+          <dd>{{ selectedRoom()?.name | roomLabel }} · capacidad {{ selectedRoom() ? capacityOf(selectedRoom()!) : 0 }} butacas ({{ selectedRoom()?.totalRows }} x {{ selectedRoom()?.totalCols }})</dd>
           <dt>Inicio</dt>
           <dd>{{ formatDate(startTime()) }}</dd>
           <dt>Fin estimado</dt>

@@ -1,8 +1,9 @@
 import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 
 import { RoomService } from '../../services/room.service';
-import { CinemaRoom, MAX_COLS, MAX_NAME, MAX_ROWS } from '../../models/cinema-room.model';
+import { CinemaRoom, SeatPosition, MAX_COLS, MAX_NAME, MAX_ROWS } from '../../models/cinema-room.model';
 import { extractErrorMessage } from '../../models/api-error.model';
+import { roomCapacity } from '../../utils/room-capacity';
 
 @Component({
   selector: 'app-admin-salas',
@@ -34,6 +35,7 @@ export class AdminSalasComponent implements OnInit {
   rows = signal<number | null>(null);
   cols = signal<number | null>(null);
   editing = signal<CinemaRoom | null>(null);
+  private disabledRaw = signal<SeatPosition[]>([]);
 
   saving = signal(false);
   message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -52,13 +54,55 @@ export class AdminSalasComponent implements OnInit {
       && AdminSalasComponent.inRange(this.cols(), MAX_COLS);
   });
 
-  capacity = computed(() => {
+  private dimsValid = computed(() =>
+    AdminSalasComponent.inRange(this.rows(), MAX_ROWS) && AdminSalasComponent.inRange(this.cols(), MAX_COLS));
+
+  /** Butacas inhabilitadas que caen dentro de las dimensiones actuales. */
+  disabledSeats = computed(() => {
+    if (!this.dimsValid()) return [];
+    const r = this.rows() as number;
+    const c = this.cols() as number;
+    return this.disabledRaw().filter(s => s.rowNumber <= r && s.colNumber <= c);
+  });
+
+  seatRows = computed(() => this.dimsValid() ? Array.from({ length: this.rows() as number }, (_, i) => i + 1) : []);
+  seatCols = computed(() => this.dimsValid() ? Array.from({ length: this.cols() as number }, (_, i) => i + 1) : []);
+
+  capacity = computed(() => this.dimsValid()
+    ? roomCapacity({ totalRows: this.rows() as number, totalCols: this.cols() as number, disabledSeats: this.disabledSeats() })
+    : 0);
+
+  roomCapacity = roomCapacity;
+
+  disabledCount(room: CinemaRoom): number {
+    return room.disabledSeats?.length ?? 0;
+  }
+
+  isDisabled(row: number, col: number): boolean {
+    return this.disabledSeats().some(s => s.rowNumber === row && s.colNumber === col);
+  }
+
+  toggleSeat(row: number, col: number) {
+    if (this.isDisabled(row, col)) {
+      this.disabledRaw.set(this.disabledSeats().filter(s => !(s.rowNumber === row && s.colNumber === col)));
+    } else {
+      this.disabledRaw.set([...this.disabledSeats(), { rowNumber: row, colNumber: col }]);
+    }
+  }
+
+  clearDisabled() {
+    this.disabledRaw.set([]);
+  }
+
+  /** Descarta las inhabilitadas que quedan fuera de las nuevas dimensiones. */
+  private pruneDisabled() {
     const r = this.rows();
     const c = this.cols();
-    return AdminSalasComponent.inRange(r, MAX_ROWS) && AdminSalasComponent.inRange(c, MAX_COLS)
-      ? (r as number) * (c as number)
-      : 0;
-  });
+    const rOk = AdminSalasComponent.inRange(r, MAX_ROWS);
+    const cOk = AdminSalasComponent.inRange(c, MAX_COLS);
+    this.disabledRaw.update(list => list.filter(s =>
+      (!rOk || s.rowNumber <= (r as number)) && (!cOk || s.colNumber <= (c as number))));
+  }
 
   ngOnInit() {
     this.load();
@@ -82,10 +126,12 @@ export class AdminSalasComponent implements OnInit {
 
   onRowsInput(value: string) {
     this.rows.set(value === '' ? null : Number(value));
+    this.pruneDisabled();
   }
 
   onColsInput(value: string) {
     this.cols.set(value === '' ? null : Number(value));
+    this.pruneDisabled();
   }
 
   /** "Nueva sala" is hidden while the form is open, so this always starts from create mode with empty values. */
@@ -102,6 +148,7 @@ export class AdminSalasComponent implements OnInit {
     this.name.set(room.name);
     this.rows.set(room.totalRows);
     this.cols.set(room.totalCols);
+    this.disabledRaw.set((room.disabledSeats ?? []).map(s => ({ rowNumber: s.rowNumber, colNumber: s.colNumber })));
     this.message.set(null);
   }
 
@@ -117,6 +164,7 @@ export class AdminSalasComponent implements OnInit {
     this.name.set('');
     this.rows.set(null);
     this.cols.set(null);
+    this.disabledRaw.set([]);
   }
 
   save() {
@@ -124,7 +172,8 @@ export class AdminSalasComponent implements OnInit {
     const body = {
       name: this.name().trim(),
       totalRows: this.rows() as number,
-      totalCols: this.cols() as number
+      totalCols: this.cols() as number,
+      disabledSeats: this.disabledSeats()
     };
     const current = this.editing();
     this.saving.set(true);
