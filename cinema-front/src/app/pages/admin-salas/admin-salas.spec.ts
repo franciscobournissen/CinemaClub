@@ -333,7 +333,7 @@ describe('AdminSalasComponent', () => {
       expect(cmp.disabledSeats()).toHaveLength(2);
     });
 
-    it('shrinking the dimensions drops out-of-range seats for good', () => {
+    it('shrinking only hides out-of-range seats; growing back restores them', () => {
       const { cmp, fixture, el } = setup({ getRooms: () => of([sd]) }, false);
       click(el, '.btn-edit');
       fixture.detectChanges();
@@ -346,8 +346,43 @@ describe('AdminSalasComponent', () => {
       cmp.onRowsInput('3');
       cmp.onColsInput('4');
       fixture.detectChanges();
-      expect(seat(el, 3, 4).getAttribute('aria-pressed')).toBe('false');
-      expect(el.querySelector('.alert-error')).toBeNull();
+      expect(seat(el, 3, 4).getAttribute('aria-pressed')).toBe('true');
+      expect(capLine(el)).toContain('Butacas inhabilitadas: 2 · Capacidad: 10 butacas');
+    });
+
+    it('typing 10 -> 1 -> 10 and 10 -> 1 -> 12 keeps the selection', () => {
+      const { cmp, fixture, el } = setup();
+      cmp.onRowsInput('10'); cmp.onColsInput('10');
+      cmp.toggleSeat(2, 3); cmp.toggleSeat(10, 10); cmp.toggleSeat(1, 1);
+      cmp.onRowsInput('1');
+      fixture.detectChanges();
+      expect(cmp.disabledSeats()).toEqual([{ rowNumber: 1, colNumber: 1 }]);
+      expect(capLine(el)).toContain('Butacas inhabilitadas: 1 · Capacidad: 9 butacas');
+      cmp.onRowsInput('10');
+      expect(cmp.disabledSeats()).toHaveLength(3);
+      cmp.onRowsInput('1');
+      cmp.onRowsInput('12');
+      fixture.detectChanges();
+      expect(cmp.disabledSeats()).toHaveLength(3);
+      expect(capLine(el)).toContain('Butacas inhabilitadas: 3 · Capacidad: 117 butacas');
+    });
+
+    it('toggling while shrunk keeps hidden seats; saving submits only in-range seats', () => {
+      const { cmp, fixture, svc } = setup({ createRoom: vi.fn(() => of({ id: 9 })) });
+      const createRoom = svc.createRoom;
+      cmp.name.set('S');
+      cmp.onRowsInput('10'); cmp.onColsInput('10');
+      cmp.toggleSeat(2, 3); cmp.toggleSeat(10, 10);
+      cmp.onRowsInput('3');
+      cmp.toggleSeat(1, 1);
+      cmp.onRowsInput('10');
+      expect(cmp.disabledSeats()).toHaveLength(3);
+      cmp.onRowsInput('3');
+      fixture.detectChanges();
+      cmp.save();
+      expect(createRoom).toHaveBeenCalledTimes(1);
+      const body = (createRoom.mock.calls[0] as any[])[0];
+      expect(body.disabledSeats).toEqual([{ rowNumber: 2, colNumber: 3 }, { rowNumber: 1, colNumber: 1 }]);
     });
 
     it('"Limpiar selección" clears every disabled seat', () => {

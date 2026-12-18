@@ -35,6 +35,7 @@ export class AdminSalasComponent implements OnInit {
   rows = signal<number | null>(null);
   cols = signal<number | null>(null);
   editing = signal<CinemaRoom | null>(null);
+  /** Selección cruda: conserva butacas fuera de las dimensiones mientras se tipea; solo se muestra/envía la parte dentro. */
   private disabledRaw = signal<SeatPosition[]>([]);
 
   saving = signal(false);
@@ -84,24 +85,14 @@ export class AdminSalasComponent implements OnInit {
 
   toggleSeat(row: number, col: number) {
     if (this.isDisabled(row, col)) {
-      this.disabledRaw.set(this.disabledSeats().filter(s => !(s.rowNumber === row && s.colNumber === col)));
+      this.disabledRaw.update(list => list.filter(s => !(s.rowNumber === row && s.colNumber === col)));
     } else {
-      this.disabledRaw.set([...this.disabledSeats(), { rowNumber: row, colNumber: col }]);
+      this.disabledRaw.update(list => [...list, { rowNumber: row, colNumber: col }]);
     }
   }
 
   clearDisabled() {
     this.disabledRaw.set([]);
-  }
-
-  /** Descarta las inhabilitadas que quedan fuera de las nuevas dimensiones. */
-  private pruneDisabled() {
-    const r = this.rows();
-    const c = this.cols();
-    const rOk = AdminSalasComponent.inRange(r, MAX_ROWS);
-    const cOk = AdminSalasComponent.inRange(c, MAX_COLS);
-    this.disabledRaw.update(list => list.filter(s =>
-      (!rOk || s.rowNumber <= (r as number)) && (!cOk || s.colNumber <= (c as number))));
   }
 
   ngOnInit() {
@@ -126,12 +117,10 @@ export class AdminSalasComponent implements OnInit {
 
   onRowsInput(value: string) {
     this.rows.set(value === '' ? null : Number(value));
-    this.pruneDisabled();
   }
 
   onColsInput(value: string) {
     this.cols.set(value === '' ? null : Number(value));
-    this.pruneDisabled();
   }
 
   /** "Nueva sala" is hidden while the form is open, so this always starts from create mode with empty values. */
