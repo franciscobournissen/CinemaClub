@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Service
@@ -140,6 +141,40 @@ public class CinemaFunctionService {
             }
         }
         return new Validation(invalid, conflicts);
+    }
+
+    /**
+     * Guards a movie's duration increase: every upcoming function of the movie is re-checked against the
+     * other functions of its room using {@code newLengthMin} for this movie (including its other functions in
+     * the same room). Throws IllegalStateException on the first conflict; never saves anything.
+     */
+    public void assertMovieCanBeLengthened(Long movieId, int newLengthMin) {
+        List<CinemaFunction> upcoming = functionRepository.findUpcomingByMovieId(movieId, LocalDateTime.now(clock));
+        if (upcoming.isEmpty()) {
+            return;
+        }
+        int window = Math.max(movieRepository.findMaxLengthMin(), newLengthMin);
+        for (CinemaFunction mine : upcoming) {
+            LocalDateTime start = mine.getStartTime();
+            LocalDateTime newEnd = start.plusMinutes(newLengthMin + CLEANING_BUFFER_MIN);
+            for (CinemaFunction other : functionRepository.findOverlapCandidates(
+                    mine.getRoom().getId(), earliestCandidateStart(start, window), newEnd)) {
+                if (mine.getId() != null && mine.getId().equals(other.getId())) {
+                    continue;
+                }
+                boolean sameMovie = Objects.equals(movieId, other.getMovie().getId());
+                int otherLength = sameMovie ? newLengthMin : other.getMovie().getLengthMin();
+                LocalDateTime otherStart = other.getStartTime();
+                LocalDateTime otherEnd = otherStart.plusMinutes(otherLength + CLEANING_BUFFER_MIN);
+                if (start.isBefore(otherEnd) && otherStart.isBefore(newEnd)) {
+                    throw new IllegalStateException("No se puede alargar la película a " + newLengthMin
+                            + " min: la función de «" + mine.getMovie().getTitle() + "» del " + start.format(DAY_HOUR)
+                            + " en la sala «" + mine.getRoom().getName() + "» chocaría con «"
+                            + other.getMovie().getTitle() + "» de " + otherStart.format(HOUR) + " a "
+                            + otherEnd.format(HOUR) + " (incluye " + CLEANING_BUFFER_MIN + " min de limpieza).");
+                }
+            }
+        }
     }
 
     /** Dry run: validates exactly like createFunction but never saves. */

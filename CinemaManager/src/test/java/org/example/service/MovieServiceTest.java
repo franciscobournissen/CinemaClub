@@ -19,6 +19,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -27,6 +28,7 @@ class MovieServiceTest {
     @Mock MovieRepository repository;
     @Mock CinemaFunctionRepository functionRepository;
     @Mock org.example.repository.TicketRepository ticketRepository;
+    @Mock CinemaFunctionService functionService;
     final java.time.LocalDateTime now = java.time.LocalDateTime.of(2030, 5, 1, 20, 0);
     @Spy java.time.Clock clock = java.time.Clock.fixed(now.atZone(java.time.ZoneId.systemDefault()).toInstant(),
             java.time.ZoneId.systemDefault());
@@ -283,6 +285,153 @@ class MovieServiceTest {
         assertFalse(node.has("legacyGenre"));
         assertFalse(node.has("legacyGenreInput"));
         assertTrue(new ObjectMapper().readTree(new ObjectMapper().writeValueAsString(new Movie())).get("genres").isArray());
+    }
+
+
+    // ---- update ----
+
+    private Movie stored() {
+        Movie m = movie("Dune", 120, "SciFi", "+13");
+        m.setId(1L);
+        m.setDescription("old");
+        m.setGenres(new java.util.ArrayList<>(List.of("SciFi", "Aventura", "Drama")));
+        return m;
+    }
+
+    private Movie input(String title, int len, String cls, String... genres) {
+        Movie m = new Movie(title, len, "unused", cls);
+        m.setDescription("new desc");
+        m.setGenres(new java.util.ArrayList<>(Arrays.asList(genres)));
+        return m;
+    }
+
+    private String updateRejected(Movie in) {
+        Movie s = stored();
+        when(repository.findById(1L)).thenReturn(Optional.of(s));
+        String msg = assertThrows(IllegalArgumentException.class, () -> service.updateMovie(1L, in, 7L)).getMessage();
+        verify(repository, never()).save(any());
+        verify(functionService, never()).assertMovieCanBeLengthened(any(), anyInt());
+        assertEquals("Dune", s.getTitle());
+        assertEquals(120, s.getLengthMin());
+        assertEquals("old", s.getDescription());
+        assertEquals("+13", s.getClassification());
+        assertEquals(List.of("SciFi", "Aventura", "Drama"), s.getGenres());
+        return msg;
+    }
+
+    @Test
+    void updateReplacesFieldsKeepsIdAndReturnsSaved() {
+        when(repository.findById(1L)).thenReturn(Optional.of(stored()));
+        Movie saved = service.updateMovie(1L, input("  Dune 2 ", 150, "+16", " Acción "), 7L).orElseThrow();
+        assertEquals(1L, saved.getId());
+        assertEquals("Dune 2", saved.getTitle());
+        assertEquals("new desc", saved.getDescription());
+        assertEquals(150, saved.getLengthMin());
+        assertEquals("+16", saved.getClassification());
+        assertEquals(List.of("Acción"), saved.getGenres());
+        verify(repository).save(saved);
+    }
+
+    @Test
+    void updateUnknownIdIsEmptyAndSavesNothing() {
+        when(repository.findById(9L)).thenReturn(Optional.empty());
+        assertTrue(service.updateMovie(9L, input("X", 100, "ATP", "Drama"), 7L).isEmpty());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(functionService);
+    }
+
+    @Test
+    void updateValidationErrorsMatchCreateAndChangeNothing() {
+        assertEquals("El cuerpo de la solicitud es obligatorio.", updateRejected(null));
+        assertEquals("El título es obligatorio.", updateRejected(input(" ", 100, "ATP", "Drama")));
+        assertEquals("El título no puede superar los 100 caracteres.", updateRejected(input("a".repeat(101), 100, "ATP", "Drama")));
+        assertEquals("Elegí al menos un género.", updateRejected(input("X", 100, "ATP")));
+        assertEquals("Una película puede tener hasta 5 géneros.", updateRejected(input("X", 100, "ATP", "a", "b", "c", "d", "e", "f")));
+        assertEquals("Cada género puede tener hasta 50 caracteres.", updateRejected(input("X", 100, "ATP", "g".repeat(51))));
+        assertEquals("Una película no puede durar menos de 10 minutos.", updateRejected(input("X", 9, "ATP", "Drama")));
+        assertEquals("Clasificación inválida. Valores permitidos: ATP, +13, +16, +18.", updateRejected(input("X", 100, "PG", "Drama")));
+    }
+
+    @Test
+    void updateTerrorForcesPlus18AndEmptyClassificationDefaultsToAtp() {
+        when(repository.findById(1L)).thenReturn(Optional.of(stored()));
+        assertEquals("+18", service.updateMovie(1L, input("X", 100, "ATP", "Drama", "TERROR"), 7L).orElseThrow().getClassification());
+        assertEquals("ATP", service.updateMovie(1L, input("X", 100, " ", "Drama"), 7L).orElseThrow().getClassification());
+        assertEquals("ATP", service.updateMovie(1L, input("X", 100, null, "Drama"), 7L).orElseThrow().getClassification());
+    }
+
+    @Test
+    void updateGenresReplacedFewerReorderedAndLegacy() throws Exception {
+        when(repository.findById(1L)).thenReturn(Optional.of(stored()));
+        assertEquals(List.of("Drama"), service.updateMovie(1L, input("X", 100, "ATP", "Drama"), 7L).orElseThrow().getGenres());
+        when(repository.findById(1L)).thenReturn(Optional.of(stored()));
+        assertEquals(List.of("Drama", "SciFi"), service.updateMovie(1L, input("X", 100, "ATP", "Drama", "SciFi"), 7L).orElseThrow().getGenres());
+        when(repository.findById(1L)).thenReturn(Optional.of(stored()));
+        Movie legacy = new ObjectMapper().readValue("{\"title\":\"X\",\"lengthMin\":100,\"genre\":\" Comedia \"}", Movie.class);
+        assertEquals(List.of("Comedia"), service.updateMovie(1L, legacy, 7L).orElseThrow().getGenres());
+    }
+
+    @Test
+    void updateLongerRunsOverlapCheckBeforeSaving() {
+        when(repository.findById(1L)).thenReturn(Optional.of(stored()));
+        service.updateMovie(1L, input("Dune", 121, "ATP", "Drama"), 7L);
+        var order = inOrder(functionService, repository);
+        order.verify(functionService).assertMovieCanBeLengthened(1L, 121);
+        order.verify(repository).save(any(Movie.class));
+    }
+
+    @Test
+    void updateConflictIsPropagatedAndNothingIsSaved() {
+        Movie s = stored();
+        when(repository.findById(1L)).thenReturn(Optional.of(s));
+        doThrow(new IllegalStateException("choque")).when(functionService).assertMovieCanBeLengthened(1L, 200);
+        assertEquals("choque", assertThrows(IllegalStateException.class,
+                () -> service.updateMovie(1L, input("Otro", 200, "ATP", "Drama"), 7L)).getMessage());
+        verify(repository, never()).save(any());
+        assertEquals("Dune", s.getTitle());
+        assertEquals(120, s.getLengthMin());
+    }
+
+    @Test
+    void updateShorterOrEqualNeverChecksOverlap() {
+        when(repository.findById(1L)).thenReturn(Optional.of(stored()));
+        service.updateMovie(1L, input("Dune", 119, "ATP", "Drama"), 7L);
+        when(repository.findById(1L)).thenReturn(Optional.of(stored()));
+        service.updateMovie(1L, input("Dune", 120, "ATP", "Drama"), 7L);
+        verifyNoInteractions(functionService);
+        verify(repository, times(2)).save(any(Movie.class));
+    }
+
+    @Test
+    void updateIsTransactional() throws Exception {
+        assertNotNull(MovieService.class.getMethod("updateMovie", Long.class, Movie.class, Long.class)
+                .getAnnotation(org.springframework.transaction.annotation.Transactional.class));
+    }
+
+    @Test
+    void updateWritesAuditLine() {
+        var appender = captureLog();
+        try {
+            when(repository.findById(1L)).thenReturn(Optional.of(stored()));
+            service.updateMovie(1L, input("Dune 2", 150, "ATP", "Drama"), 7L);
+            assertEquals(1, appender.list.size());
+            assertEquals(ch.qos.logback.classic.Level.INFO, appender.list.get(0).getLevel());
+            assertEquals("Admin 7 editó la película 1: «Dune» -> «Dune 2», 120 -> 150 min",
+                    appender.list.get(0).getFormattedMessage());
+        } finally {
+            ((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(MovieService.class)).detachAppender(appender);
+        }
+    }
+
+    @Test
+    void rejectedUpdateWritesNoAuditLine() {
+        var appender = captureLog();
+        try {
+            updateRejected(input(" ", 100, "ATP", "Drama"));
+            assertTrue(appender.list.isEmpty());
+        } finally {
+            ((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(MovieService.class)).detachAppender(appender);
+        }
     }
 
     @Test

@@ -41,6 +41,14 @@ public class MovieController {
         return ResponseEntity.ok(service.createMovie(newMovie));
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<Movie> updateMovie(@PathVariable Long id, @RequestBody Movie movie,
+                                             @AuthenticationPrincipal AuthUser authUser) {
+        return service.updateMovie(id, movie, authUser == null ? null : authUser.id())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @GetMapping("/{id}/impact")
     public ResponseEntity<MovieImpactDTO> getDeleteImpact(@PathVariable Long id) {
         return service.getDeleteImpact(id).map(ResponseEntity::ok)

@@ -41,6 +41,11 @@ public interface CinemaFunctionRepository extends JpaRepository<CinemaFunction, 
                                                @Param("earliestStart") LocalDateTime earliestStart,
                                                @Param("newEnd") LocalDateTime newEnd);
 
+    /** Upcoming functions (start after {@code now}) of a movie, with movie and room fetched. */
+    @Query("select f from CinemaFunction f join fetch f.movie join fetch f.room "
+            + "where f.movie.id = :movieId and f.startTime > :now order by f.startTime")
+    List<CinemaFunction> findUpcomingByMovieId(@Param("movieId") Long movieId, @Param("now") LocalDateTime now);
+
     /** Next 8 functions after {@code now}, with movie and room fetched in the same query. */
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"movie", "room"})
     List<CinemaFunction> findTop8ByStartTimeAfterOrderByStartTimeAsc(LocalDateTime now);
