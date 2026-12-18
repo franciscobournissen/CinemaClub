@@ -85,7 +85,8 @@ describe('AdminFunciones edit mode', () => {
     cmp.onRoom('6');
     review();
     expect(fs.checkFunction).toHaveBeenCalledWith({ movieId: 1, roomId: 6, startTime: '2099-12-20T20:30:00', price: 4200, functionId: 11 });
-    expect(q('.card-title').textContent).toContain('Revisá los cambios antes de guardar');
+    expect(q('[role=alertdialog] .dialog-title').textContent).toContain('Revisá los cambios antes de guardar');
+    expect(q('#function-form-panel form')).not.toBeNull();
     expect(q('.diff-price').textContent!.replace(/\s+/g, ' ')).toContain('$3.500 → $4.200');
     expect(q('.diff-room').textContent!.replace(/\s+/g, ' ')).toContain('Sala 2 → Sala IMAX');
     expect(q('.diff-movie').textContent).not.toContain('→');
@@ -174,20 +175,21 @@ describe('AdminFunciones edit mode', () => {
     expect(cmp.step()).toBe('review');
     expect(cmp.price()).toBe(4200);
     expect(cmp.editing()?.id).toBe(11);
-    expect(q('.review-error').textContent).toContain(msg);
+    expect(q('[role=alertdialog] .review-error').textContent).toContain(msg);
   });
 
-  it('404 on save shows "La función ya no existe." and refreshes the list', () => {
+  it('404 on save closes the modal, shows "La función ya no existe." and refreshes the list', () => {
     const err = new HttpErrorResponse({ status: 404 });
-    const { cmp, fs, fixture, edit, review, q } = setup({ updateFunction: vi.fn(() => throwError(() => err)) });
+    const { cmp, fs, fixture, edit, review, q, el } = setup({ updateFunction: vi.fn(() => throwError(() => err)) });
     edit();
     cmp.onPrice('4200');
     review();
     cmp.confirmed.set(true);
     cmp.publish();
     fixture.detectChanges();
-    expect(q('.review-error').textContent).toContain('La función ya no existe.');
-    expect(cmp.price()).toBe(4200);
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+    expect(q('.alert-error').textContent).toContain('La función ya no existe.');
+    expect(cmp.editing()).toBeNull();
     expect(fs.getAllFunctions).toHaveBeenCalledTimes(2);
   });
 

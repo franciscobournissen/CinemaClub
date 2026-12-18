@@ -1,5 +1,6 @@
 import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 
+import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog';
 import { RoomService } from '../../services/room.service';
 import { CinemaRoom, SeatPosition, MAX_COLS, MAX_NAME, MAX_ROWS } from '../../models/cinema-room.model';
 import { extractErrorMessage } from '../../models/api-error.model';
@@ -8,7 +9,7 @@ import { roomCapacity } from '../../utils/room-capacity';
 @Component({
   selector: 'app-admin-salas',
   standalone: true,
-  imports: [],
+  imports: [ConfirmDialogComponent],
   templateUrl: './admin-salas.html',
   styleUrls: ['./admin-salas.css']
 })
@@ -41,7 +42,10 @@ export class AdminSalasComponent implements OnInit {
   saving = signal(false);
   message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  confirmingId = signal<number | null>(null);
+  /** Sala pendiente de confirmación de borrado (abre el modal). */
+  deleteTarget = signal<CinemaRoom | null>(null);
+  /** Líneas de advertencia extra para el modal de borrado. */
+  deleteWarnings = computed<string[]>(() => []);
   deletingId = signal<number | null>(null);
 
   private static inRange(v: number | null, max: number): boolean {
@@ -196,11 +200,12 @@ export class AdminSalasComponent implements OnInit {
   }
 
   askDelete(id: number) {
-    this.confirmingId.set(id);
+    this.deleteTarget.set(this.rooms().find(r => r.id === id) ?? null);
   }
 
   cancelDelete() {
-    this.confirmingId.set(null);
+    if (this.deletingId() !== null) return;
+    this.deleteTarget.set(null);
   }
 
   confirmDelete(id: number) {
@@ -211,13 +216,13 @@ export class AdminSalasComponent implements OnInit {
       next: () => {
         this.rooms.update(list => list.filter(r => r.id !== id));
         this.deletingId.set(null);
-        this.confirmingId.set(null);
+        this.deleteTarget.set(null);
         if (this.editing()?.id === id) this.resetForm();
         this.message.set({ type: 'success', text: 'Sala eliminada.' });
       },
       error: (err) => {
         this.deletingId.set(null);
-        this.confirmingId.set(null);
+        this.deleteTarget.set(null);
         const gone = err?.status === 404;
         const text = gone
           ? 'La sala ya no existe.'

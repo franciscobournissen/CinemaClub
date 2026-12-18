@@ -1,6 +1,7 @@
 import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
 
+import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog';
 import { FunctionService } from '../../services/function.service';
 import { MovieService } from '../../services/movie.service';
 import { RoomService } from '../../services/room.service';
@@ -26,7 +27,7 @@ function toLocalInput(d: Date) {
 @Component({
   selector: 'app-admin-funciones',
   standalone: true,
-  imports: [RoomLabelPipe],
+  imports: [RoomLabelPipe, ConfirmDialogComponent],
   templateUrl: './admin-funciones.html',
   styleUrls: ['./admin-funciones.css']
 })
@@ -68,7 +69,10 @@ export class AdminFuncionesComponent implements OnInit {
   /** Función en edición; null = flujo de creación. */
   editing = signal<CinemaFunction | null>(null);
 
-  confirmingId = signal<number | null>(null);
+  /** Función pendiente de confirmación de borrado (abre el modal). */
+  deleteTarget = signal<CinemaFunction | null>(null);
+  /** Líneas de advertencia extra para el modal de borrado. */
+  deleteWarnings = computed<string[]>(() => []);
   deletingId = signal<number | null>(null);
 
   sorted = computed(() =>
@@ -165,6 +169,7 @@ export class AdminFuncionesComponent implements OnInit {
     this.check.set(null);
     this.confirmed.set(false);
     this.reviewError.set(null);
+    this.step.set('form');
   }
 
   onMovie(v: string) { this.movieId.set(v === '' ? null : Number(v)); this.invalidate(); }
@@ -230,13 +235,12 @@ export class AdminFuncionesComponent implements OnInit {
     this.startTime.set('');
     this.price.set(null);
     this.invalidate();
-    this.step.set('form');
   }
 
   backToEdit() {
     if (this.publishing()) return;
     this.invalidate();
-    this.step.set('form');
+    this.focusField('fn-review');
   }
 
   publish() {
@@ -261,7 +265,9 @@ export class AdminFuncionesComponent implements OnInit {
         error: (err) => {
           this.publishing.set(false);
           if (err?.status === 404) {
-            this.reviewError.set('La función ya no existe.');
+            this.resetForm();
+            this.formOpen.set(false);
+            this.message.set({ type: 'error', text: 'La función ya no existe.' });
             this.loadFunctions();
           } else {
             this.reviewError.set(extractErrorMessage(err, 'No pudimos guardar los cambios. Intentá de nuevo.'));
@@ -289,11 +295,12 @@ export class AdminFuncionesComponent implements OnInit {
   }
 
   askDelete(id: number) {
-    this.confirmingId.set(id);
+    this.deleteTarget.set(this.functions().find(f => f.id === id) ?? null);
   }
 
   cancelDelete() {
-    this.confirmingId.set(null);
+    if (this.deletingId() !== null) return;
+    this.deleteTarget.set(null);
   }
 
   confirmDelete(id: number) {
@@ -304,12 +311,12 @@ export class AdminFuncionesComponent implements OnInit {
       next: () => {
         this.functions.update(list => list.filter(f => f.id !== id));
         this.deletingId.set(null);
-        this.confirmingId.set(null);
+        this.deleteTarget.set(null);
         this.message.set({ type: 'success', text: 'Función eliminada.' });
       },
       error: (err) => {
         this.deletingId.set(null);
-        this.confirmingId.set(null);
+        this.deleteTarget.set(null);
         const text = err?.status === 404
           ? 'La función ya no existe.'
           : extractErrorMessage(err, 'No pudimos eliminar la función. Intentá de nuevo.');

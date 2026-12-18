@@ -1,0 +1,33 @@
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-md);
+  z-index: 1000;
+}
+
+.dialog {
+  background: #fff;
+  color: var(--color-text);
+  border-radius: var(--radius-sm);
+  padding: var(--space-lg);
+  max-width: 32rem;
+  width: 100%;
+  max-height: 90vh;
+  overflow: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+}
+
+.dialog-title { margin: 0 0 var(--space-sm); }
+.dialog-title.tone-danger { color: #b00020; }
+.dialog-title.tone-warning { color: #8a4b00; }
+.dialog-title.tone-neutral { color: var(--color-primary-dark); }
+
+.dialog-body { overflow-wrap: anywhere; }
+
+@media (max-width: 480px) {
+  .dialog { padding: var(--space-md); }
+}

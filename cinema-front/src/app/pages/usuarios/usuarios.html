@@ -97,25 +97,19 @@
     }
   </div>
 
-  @if (confirmOpen()) {
-    <div class="dialog-backdrop">
-      <div id="confirm-dialog" class="dialog" role="alertdialog" aria-modal="true"
-           aria-labelledby="confirm-title" aria-describedby="confirm-desc" (keydown)="onDialogKeydown($event)">
-        <h2 id="confirm-title" class="dialog-title">¡Atención!</h2>
-        <p id="confirm-desc" class="dialog-text">Está a punto de editar datos de {{ editing()?.role === 'ADMIN' ? 'un administrador' : 'clientes' }}. ¿Estás seguro?</p>
-        <ul class="dialog-changes">
-          @for (c of changes(); track c) {
-            <li>{{ c }}</li>
-          }
-          @if (grantsAdmin()) {
-            <li class="admin-grant">Le dará acceso total al panel de administración.</li>
-          }
-        </ul>
-        <div class="form-actions">
-          <button type="button" id="confirm-yes" class="btn btn-primary btn-confirm-yes" [disabled]="saving()" (click)="confirmEdit()">Sí, editar</button>
-          <button type="button" id="confirm-cancel" class="btn btn-secondary btn-confirm-no" [disabled]="saving()" (click)="cancelConfirm()">Cancelar</button>
-        </div>
-      </div>
+  <app-confirm-dialog idPrefix="confirm" title="¡Atención!" tone="danger" [open]="confirmOpen()" [busy]="saving()" (cancelled)="cancelConfirm()">
+    <p class="dialog-text">Está a punto de editar datos de {{ editing()?.role === 'ADMIN' ? 'un administrador' : 'clientes' }}. ¿Estás seguro?</p>
+    <ul class="dialog-changes">
+      @for (c of changes(); track c) {
+        <li>{{ c }}</li>
+      }
+      @if (grantsAdmin()) {
+        <li class="admin-grant">Le dará acceso total al panel de administración.</li>
+      }
+    </ul>
+    <div class="form-actions dialog-actions">
+      <button type="button" id="confirm-yes" class="btn btn-primary btn-confirm-yes" [disabled]="saving()" (click)="confirmEdit()">Sí, editar</button>
+      <button type="button" id="confirm-cancel" class="btn btn-secondary btn-confirm-no" data-autofocus [disabled]="saving()" (click)="cancelConfirm()">Cancelar</button>
     </div>
-  }
+  </app-confirm-dialog>
 </section>

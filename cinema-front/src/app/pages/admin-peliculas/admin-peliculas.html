@@ -82,13 +82,7 @@
               <td>{{ m.lengthMin }} min</td>
               <td>{{ m.classification }}</td>
               <td class="actions">
-                @if (confirmingId() === m.id) {
-                  <span class="confirm">¿Eliminar?</span>
-                  <button type="button" class="btn btn-primary btn-confirm-yes" [disabled]="deletingId() !== null" (click)="confirmDelete(m.id)">Sí</button>
-                  <button type="button" class="btn btn-secondary btn-confirm-no" [disabled]="deletingId() !== null" (click)="cancelDelete()">No</button>
-                } @else {
-                  <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null" (click)="askDelete(m.id)">Eliminar</button>
-                }
+                <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null" (click)="askDelete(m.id)">Eliminar</button>
               </td>
             </tr>
           } @empty {
@@ -100,4 +94,25 @@
       </table>
     }
   </div>
+
+  <app-confirm-dialog idPrefix="delete" title="¿Eliminar película?" tone="danger" [open]="deleteTarget() !== null" [busy]="deletingId() !== null" (cancelled)="cancelDelete()">
+    @if (deleteTarget(); as t) {
+      <p class="delete-item">«{{ t.title }}»</p>
+      <p>Esta acción no se puede deshacer.</p>
+      @if (deleteWarnings().length) {
+        <ul class="dialog-warnings">
+          @for (w of deleteWarnings(); track w) {
+            <li>{{ w }}</li>
+          }
+        </ul>
+      }
+    }
+    @if (deleteTarget(); as t) {
+      <div class="form-actions dialog-actions">
+        <button type="button" class="btn btn-secondary btn-confirm-no" data-autofocus [disabled]="deletingId() !== null" (click)="cancelDelete()">Cancelar</button>
+        <button type="button" class="btn btn-danger btn-confirm-yes" [disabled]="deletingId() !== null" (click)="confirmDelete(t.id)">Sí, eliminar</button>
+      </div>
+    }
+  </app-confirm-dialog>
 </section>
+

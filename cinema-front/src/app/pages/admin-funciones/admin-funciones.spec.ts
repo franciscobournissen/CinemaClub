@@ -79,10 +79,12 @@ describe('AdminFuncionesComponent', () => {
     fixture.detectChanges();
     expect(fs.checkFunction).toHaveBeenCalledWith({ movieId: 1, roomId: 5, startTime: '2099-12-20T20:00:00', price: 4200 });
     expect(cmp.step()).toBe('review');
-    expect(el.textContent).toContain('Revisá los datos antes de publicar');
-    expect(el.textContent).toContain('Dune');
-    expect(el.textContent).toContain('120 butacas');
-    expect(el.textContent).toContain('Al confirmar, la función se publica');
+    const d = el.querySelector('[role=alertdialog]')!;
+    expect(d.querySelector('.dialog-title')!.textContent).toContain('Revisá los datos antes de publicar');
+    expect(el.querySelector('#function-form-panel form')).not.toBeNull();
+    expect(d.textContent).toContain('Dune');
+    expect(d.textContent).toContain('120 butacas');
+    expect(d.textContent).toContain('Al confirmar, la función se publica');
     expect(fs.createFunction).not.toHaveBeenCalled();
   });
 
@@ -155,18 +157,41 @@ describe('AdminFuncionesComponent', () => {
     fixture.detectChanges();
     expect(cmp.step()).toBe('review');
     expect(cmp.price()).toBe(4200);
-    expect(el.querySelector('.review-error')?.textContent).toContain(msg);
+    expect(el.querySelector('[role=alertdialog] .review-error')?.textContent).toContain(msg);
   });
 
-  it('asks for confirmation before deleting and can cancel', () => {
+  it('opens a delete modal naming the function, with the irreversible warning', () => {
     const { fixture, fs, el, q } = setup();
-    q<HTMLButtonElement>('.btn-delete').click();
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+    q<HTMLButtonElement>('.btn-delete').click(); // first row = past (Dune, Sala A, 2020)
     fixture.detectChanges();
-    expect(el.textContent).toContain('¿Eliminar?');
+    const d = el.querySelector('[role=alertdialog]')!;
+    expect(d.querySelector('.dialog-title')!.textContent).toContain('¿Eliminar función?');
+    const item = d.querySelector('.delete-item')!.textContent!.replace(/\s+/g, ' ');
+    expect(item).toContain('«Dune» · Sala A - IMAX · ');
+    expect(item).toContain('2020');
+    expect(d.textContent).toContain('Esta acción no se puede deshacer.');
+    expect(d.querySelector('.btn-confirm-yes')!.textContent!.trim()).toBe('Sí, eliminar');
+    expect(fs.deleteFunction).not.toHaveBeenCalled();
+  });
+
+  it('Cancelar, Escape and backdrop click do not delete', () => {
+    const { fixture, fs, el, q } = setup();
+    const open = () => { q<HTMLButtonElement>('.btn-delete').click(); fixture.detectChanges(); };
+    open();
     q<HTMLButtonElement>('.btn-confirm-no').click();
     fixture.detectChanges();
-    expect(el.textContent).not.toContain('¿Eliminar?');
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+    open();
+    el.querySelector('[role=alertdialog]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+    open();
+    q<HTMLElement>('.dialog-backdrop').click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alertdialog]')).not.toBeNull();
     expect(fs.deleteFunction).not.toHaveBeenCalled();
+    expect(rows(el)).toHaveLength(3);
   });
 
   it('removes the row after a successful delete', () => {
@@ -175,7 +200,9 @@ describe('AdminFuncionesComponent', () => {
     fixture.detectChanges();
     q<HTMLButtonElement>('.btn-confirm-yes').click();
     fixture.detectChanges();
+    expect(fs.deleteFunction).toHaveBeenCalledTimes(1);
     expect(fs.deleteFunction).toHaveBeenCalledWith(10);
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
     expect(rows(el)).toHaveLength(2);
   });
 

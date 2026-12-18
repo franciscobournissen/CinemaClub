@@ -1,5 +1,6 @@
 import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 
+import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog';
 import { MovieService } from '../../services/movie.service';
 import { CLASSIFICATIONS, Movie } from '../../models/movie.model';
 import { extractErrorMessage } from '../../models/api-error.model';
@@ -7,7 +8,7 @@ import { extractErrorMessage } from '../../models/api-error.model';
 @Component({
   selector: 'app-admin-peliculas',
   standalone: true,
-  imports: [],
+  imports: [ConfirmDialogComponent],
   templateUrl: './admin-peliculas.html',
   styleUrls: ['./admin-peliculas.css']
 })
@@ -38,7 +39,10 @@ export class AdminPeliculasComponent implements OnInit {
   saving = signal(false);
   message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  confirmingId = signal<number | null>(null);
+  /** Película pendiente de confirmación de borrado (abre el modal). */
+  deleteTarget = signal<Movie | null>(null);
+  /** Líneas de advertencia extra para el modal de borrado. */
+  deleteWarnings = computed<string[]>(() => []);
   deletingId = signal<number | null>(null);
 
   valid = computed(() => {
@@ -119,11 +123,12 @@ export class AdminPeliculasComponent implements OnInit {
   }
 
   askDelete(id: number) {
-    this.confirmingId.set(id);
+    this.deleteTarget.set(this.movies().find(m => m.id === id) ?? null);
   }
 
   cancelDelete() {
-    this.confirmingId.set(null);
+    if (this.deletingId() !== null) return;
+    this.deleteTarget.set(null);
   }
 
   confirmDelete(id: number) {
@@ -134,12 +139,12 @@ export class AdminPeliculasComponent implements OnInit {
       next: () => {
         this.movies.update(list => list.filter(m => m.id !== id));
         this.deletingId.set(null);
-        this.confirmingId.set(null);
+        this.deleteTarget.set(null);
         this.message.set({ type: 'success', text: 'Película eliminada.' });
       },
       error: (err) => {
         this.deletingId.set(null);
-        this.confirmingId.set(null);
+        this.deleteTarget.set(null);
         const text = err?.status === 404
           ? 'La película ya no existe.'
           : extractErrorMessage(err, 'No pudimos eliminar la película. Intentá de nuevo.');

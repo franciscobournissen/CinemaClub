@@ -96,14 +96,8 @@
               <td>{{ r.totalRows }} x {{ r.totalCols }}</td>
               <td>{{ roomCapacity(r) }} butacas@if (disabledCount(r); as n) { <span class="hint disabled-hint">({{ n }} {{ n === 1 ? 'inhabilitada' : 'inhabilitadas' }})</span> }</td>
               <td class="actions">
-                @if (confirmingId() === r.id) {
-                  <span class="confirm">¿Eliminar?</span>
-                  <button type="button" class="btn btn-primary btn-confirm-yes" [disabled]="deletingId() !== null" (click)="confirmDelete(r.id)">Sí</button>
-                  <button type="button" class="btn btn-secondary btn-confirm-no" [disabled]="deletingId() !== null" (click)="cancelDelete()">No</button>
-                } @else {
-                  <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || saving()" (click)="startEdit(r)">Editar</button>
-                  <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null || saving()" (click)="askDelete(r.id)">Eliminar</button>
-                }
+                <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || saving()" (click)="startEdit(r)">Editar</button>
+                <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null || saving()" (click)="askDelete(r.id)">Eliminar</button>
               </td>
             </tr>
           } @empty {
@@ -115,4 +109,25 @@
       </table>
     }
   </div>
+
+  <app-confirm-dialog idPrefix="delete" title="¿Eliminar sala?" tone="danger" [open]="deleteTarget() !== null" [busy]="deletingId() !== null" (cancelled)="cancelDelete()">
+    @if (deleteTarget(); as t) {
+      <p class="delete-item">{{ t.name }}</p>
+      <p>Esta acción no se puede deshacer.</p>
+      @if (deleteWarnings().length) {
+        <ul class="dialog-warnings">
+          @for (w of deleteWarnings(); track w) {
+            <li>{{ w }}</li>
+          }
+        </ul>
+      }
+    }
+    @if (deleteTarget(); as t) {
+      <div class="form-actions dialog-actions">
+        <button type="button" class="btn btn-secondary btn-confirm-no" data-autofocus [disabled]="deletingId() !== null" (click)="cancelDelete()">Cancelar</button>
+        <button type="button" class="btn btn-danger btn-confirm-yes" [disabled]="deletingId() !== null" (click)="confirmDelete(t.id)">Sí, eliminar</button>
+      </div>
+    }
+  </app-confirm-dialog>
 </section>
+

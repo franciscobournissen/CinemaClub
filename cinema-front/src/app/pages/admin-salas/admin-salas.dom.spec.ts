@@ -9,7 +9,7 @@ const s1 = { id: 1, name: 'Sala 1', totalRows: 8, totalCols: 10 };
 const s2 = { id: 2, name: 'Sala 2', totalRows: 5, totalCols: 6 };
 
 describe('AdminSalas DOM', () => {
-  it('renders rows, the inline confirmation and a 409 message', () => {
+  it('renders rows, the delete modal and a 409 message', () => {
     const msg = 'No se puede eliminar la sala: tiene funciones programadas.';
     const deleteRoom = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 409, error: { error: msg } })));
     TestBed.configureTestingModule({
@@ -20,20 +20,20 @@ describe('AdminSalas DOM', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelectorAll('.room-row')).toHaveLength(2);
-    expect(el.querySelector('.confirm')).toBeNull();
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
 
     el.querySelector<HTMLButtonElement>('.btn-delete')!.click();
     fixture.detectChanges();
-    expect(el.querySelector('.confirm')!.textContent).toContain('¿Eliminar?');
-    expect(el.querySelector('.btn-confirm-yes')!.textContent!.trim()).toBe('Sí');
-    expect(el.querySelector('.btn-confirm-no')!.textContent!.trim()).toBe('No');
+    expect(el.querySelector('[role=alertdialog]')!.textContent).toContain('¿Eliminar sala?');
+    expect(el.querySelector('.btn-confirm-yes')!.textContent!.trim()).toBe('Sí, eliminar');
+    expect(el.querySelector('.btn-confirm-no')!.textContent!.trim()).toBe('Cancelar');
 
     el.querySelector<HTMLButtonElement>('.btn-confirm-yes')!.click();
     fixture.detectChanges();
     expect(deleteRoom).toHaveBeenCalledWith(1);
     expect(el.querySelector('.alert-error')!.textContent).toContain(msg);
     expect(el.querySelectorAll('.room-row')).toHaveLength(2);
-    expect(el.querySelector('.confirm')).toBeNull();
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
   });
 
   it('puts the form buttons in the shared .form-actions container (create and edit)', () => {

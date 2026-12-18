@@ -1,0 +1,12 @@
+@if (open()) {
+  <div class="dialog-backdrop">
+    <div class="dialog" [id]="idPrefix() + '-dialog'" [attr.role]="role()" aria-modal="true"
+         [attr.aria-labelledby]="idPrefix() + '-title'" [attr.aria-describedby]="idPrefix() + '-desc'">
+      <h2 [id]="idPrefix() + '-title'" class="dialog-title" [class]="'dialog-title tone-' + tone()">{{ title() }}</h2>
+      <div [id]="idPrefix() + '-desc'" class="dialog-body">
+        <ng-content />
+      </div>
+      <ng-content select=".dialog-actions" />
+    </div>
+  </div>
+}

@@ -62,30 +62,6 @@
   justify-content: flex-end;
 }
 
-.dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-md);
-  z-index: 1000;
-}
-
-.dialog {
-  background: #fff;
-  color: var(--color-text);
-  border-radius: var(--radius-sm);
-  padding: var(--space-lg);
-  max-width: 480px;
-  width: 100%;
-  max-height: 90vh;
-  overflow: auto;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
-}
-
-.dialog-title { margin: 0 0 var(--space-sm); color: #b00020; }
 .dialog-changes { padding-left: var(--space-lg); margin: var(--space-md) 0; }
 .dialog-changes li { overflow-wrap: anywhere; }
 .admin-grant { font-weight: 600; color: #8a4b00; }
