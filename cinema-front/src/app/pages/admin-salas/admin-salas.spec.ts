@@ -82,7 +82,7 @@ describe('AdminSalasComponent', () => {
     cmp.name.set(' Sala 3 '); cmp.rows.set(4); cmp.cols.set(5);
     cmp.save();
     fixture.detectChanges();
-    expect(svc.createRoom).toHaveBeenCalledWith({ name: 'Sala 3', totalRows: 4, totalCols: 5 });
+    expect(svc.createRoom).toHaveBeenCalledWith({ name: 'Sala 3', totalRows: 4, totalCols: 5, disabledSeats: [] });
     expect(rows(el)).toHaveLength(3);
     expect(cmp.name()).toBe('');
     expect(cmp.rows()).toBeNull();
@@ -102,7 +102,7 @@ describe('AdminSalasComponent', () => {
     cmp.name.set('Sala Uno'); cmp.rows.set(9);
     cmp.save();
     fixture.detectChanges();
-    expect(svc.updateRoom).toHaveBeenCalledWith(1, { name: 'Sala Uno', totalRows: 9, totalCols: 10 });
+    expect(svc.updateRoom).toHaveBeenCalledWith(1, { name: 'Sala Uno', totalRows: 9, totalCols: 10, disabledSeats: [] });
     expect(svc.createRoom).not.toHaveBeenCalled();
     expect(rows(el)).toHaveLength(2);
     expect(rows(el)[0]).toContain('Sala Uno');
@@ -279,6 +279,193 @@ describe('AdminSalasComponent', () => {
       cmp.save();
       fixture.detectChanges();
       expect(el.querySelector('form')).not.toBeNull();
+    });
+  });
+
+  describe('disabled seats', () => {
+    const sd = { id: 5, name: 'Sala D', totalRows: 3, totalCols: 4, disabledSeats: [{ rowNumber: 1, colNumber: 1 }, { rowNumber: 3, colNumber: 4 }] };
+    const seatBtns = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLButtonElement>('.seat-btn'));
+    const seat = (el: HTMLElement, r: number, c: number) =>
+      el.querySelector<HTMLButtonElement>(`.seat-btn[aria-label^="Fila ${r}, Butaca ${c},"]`)!;
+    const capLine = (el: HTMLElement) => el.querySelector('.capacity-preview')!.textContent!.replace(/\s+/g, ' ');
+
+    it('shows no grid until both dimensions are valid', () => {
+      const { cmp, fixture, el } = setup();
+      expect(seatBtns(el)).toHaveLength(0);
+      cmp.rows.set(3);
+      fixture.detectChanges();
+      expect(seatBtns(el)).toHaveLength(0);
+      cmp.cols.set(4);
+      fixture.detectChanges();
+      expect(seatBtns(el)).toHaveLength(12);
+      expect(el.textContent).toContain('Disponible');
+      expect(el.textContent).toContain('Fuera de servicio');
+    });
+
+    it('toggling a seat updates aria-pressed, label and the capacity line', () => {
+      const { cmp, fixture, el } = setup();
+      cmp.rows.set(3); cmp.cols.set(4);
+      fixture.detectChanges();
+      expect(capLine(el)).toContain('Butacas inhabilitadas: 0 · Capacidad: 12 butacas');
+      expect(seat(el, 1, 2).getAttribute('aria-pressed')).toBe('false');
+      expect(seat(el, 1, 2).getAttribute('aria-label')).toBe('Fila 1, Butaca 2, disponible');
+      seat(el, 1, 2).click();
+      fixture.detectChanges();
+      expect(seat(el, 1, 2).getAttribute('aria-pressed')).toBe('true');
+      expect(seat(el, 1, 2).getAttribute('aria-label')).toBe('Fila 1, Butaca 2, fuera de servicio');
+      expect(seat(el, 1, 2).type).toBe('button');
+      expect(capLine(el)).toContain('Butacas inhabilitadas: 1 · Capacidad: 11 butacas');
+      seat(el, 1, 2).click();
+      fixture.detectChanges();
+      expect(seat(el, 1, 2).getAttribute('aria-pressed')).toBe('false');
+      expect(capLine(el)).toContain('Capacidad: 12 butacas');
+    });
+
+    it('edit mode preloads the disabled seats', () => {
+      const { cmp, fixture, el } = setup({ getRooms: () => of([sd]) }, false);
+      click(el, '.btn-edit');
+      fixture.detectChanges();
+      expect(seatBtns(el)).toHaveLength(12);
+      expect(seat(el, 1, 1).getAttribute('aria-pressed')).toBe('true');
+      expect(seat(el, 3, 4).getAttribute('aria-pressed')).toBe('true');
+      expect(seat(el, 2, 2).getAttribute('aria-pressed')).toBe('false');
+      expect(capLine(el)).toContain('Butacas inhabilitadas: 2 · Capacidad: 10 butacas');
+      expect(cmp.disabledSeats()).toHaveLength(2);
+    });
+
+    it('shrinking only hides out-of-range seats; growing back restores them', () => {
+      const { cmp, fixture, el } = setup({ getRooms: () => of([sd]) }, false);
+      click(el, '.btn-edit');
+      fixture.detectChanges();
+      cmp.onRowsInput('2');
+      cmp.onColsInput('3');
+      fixture.detectChanges();
+      expect(seatBtns(el)).toHaveLength(6);
+      expect(cmp.disabledSeats()).toEqual([{ rowNumber: 1, colNumber: 1 }]);
+      expect(capLine(el)).toContain('Butacas inhabilitadas: 1 · Capacidad: 5 butacas');
+      cmp.onRowsInput('3');
+      cmp.onColsInput('4');
+      fixture.detectChanges();
+      expect(seat(el, 3, 4).getAttribute('aria-pressed')).toBe('true');
+      expect(capLine(el)).toContain('Butacas inhabilitadas: 2 · Capacidad: 10 butacas');
+    });
+
+    it('typing 10 -> 1 -> 10 and 10 -> 1 -> 12 keeps the selection', () => {
+      const { cmp, fixture, el } = setup();
+      cmp.onRowsInput('10'); cmp.onColsInput('10');
+      cmp.toggleSeat(2, 3); cmp.toggleSeat(10, 10); cmp.toggleSeat(1, 1);
+      cmp.onRowsInput('1');
+      fixture.detectChanges();
+      expect(cmp.disabledSeats()).toEqual([{ rowNumber: 1, colNumber: 1 }]);
+      expect(capLine(el)).toContain('Butacas inhabilitadas: 1 · Capacidad: 9 butacas');
+      cmp.onRowsInput('10');
+      expect(cmp.disabledSeats()).toHaveLength(3);
+      cmp.onRowsInput('1');
+      cmp.onRowsInput('12');
+      fixture.detectChanges();
+      expect(cmp.disabledSeats()).toHaveLength(3);
+      expect(capLine(el)).toContain('Butacas inhabilitadas: 3 · Capacidad: 117 butacas');
+    });
+
+    it('toggling while shrunk keeps hidden seats; saving submits only in-range seats', () => {
+      const { cmp, fixture, svc } = setup({ createRoom: vi.fn(() => of({ id: 9 })) });
+      const createRoom = svc.createRoom;
+      cmp.name.set('S');
+      cmp.onRowsInput('10'); cmp.onColsInput('10');
+      cmp.toggleSeat(2, 3); cmp.toggleSeat(10, 10);
+      cmp.onRowsInput('3');
+      cmp.toggleSeat(1, 1);
+      cmp.onRowsInput('10');
+      expect(cmp.disabledSeats()).toHaveLength(3);
+      cmp.onRowsInput('3');
+      fixture.detectChanges();
+      cmp.save();
+      expect(createRoom).toHaveBeenCalledTimes(1);
+      const body = (createRoom.mock.calls[0] as any[])[0];
+      expect(body.disabledSeats).toEqual([{ rowNumber: 2, colNumber: 3 }, { rowNumber: 1, colNumber: 1 }]);
+    });
+
+    it('"Limpiar selección" clears every disabled seat', () => {
+      const { fixture, el } = setup({ getRooms: () => of([sd]) }, false);
+      click(el, '.btn-edit');
+      fixture.detectChanges();
+      click(el, '.btn-clear-seats');
+      fixture.detectChanges();
+      expect(el.querySelectorAll('.seat-btn[aria-pressed="true"]')).toHaveLength(0);
+      expect(capLine(el)).toContain('Butacas inhabilitadas: 0 · Capacidad: 12 butacas');
+    });
+
+    it('cancel and reopen starts with an empty selection', () => {
+      const { cmp, fixture, el } = setup({ getRooms: () => of([sd]) }, false);
+      click(el, '.btn-edit');
+      fixture.detectChanges();
+      click(el, '.btn-cancel-edit');
+      fixture.detectChanges();
+      cmp.openForm();
+      cmp.rows.set(3); cmp.cols.set(4);
+      fixture.detectChanges();
+      expect(cmp.disabledSeats()).toEqual([]);
+      expect(el.querySelectorAll('.seat-btn[aria-pressed="true"]')).toHaveLength(0);
+    });
+
+    it('create sends the full disabledSeats array', () => {
+      const created = { id: 9, name: 'N', totalRows: 2, totalCols: 2, disabledSeats: [{ rowNumber: 2, colNumber: 2 }] };
+      const { cmp, svc, fixture, el } = setup({ createRoom: vi.fn(() => of(created)) });
+      cmp.name.set('N'); cmp.rows.set(2); cmp.cols.set(2);
+      fixture.detectChanges();
+      seat(el, 2, 2).click();
+      fixture.detectChanges();
+      cmp.save();
+      fixture.detectChanges();
+      expect(svc.createRoom).toHaveBeenCalledWith({ name: 'N', totalRows: 2, totalCols: 2, disabledSeats: [{ rowNumber: 2, colNumber: 2 }] });
+      expect(rows(el)[2]).toContain('3 butacas');
+      expect(rows(el)[2]).toContain('(1 inhabilitada)');
+    });
+
+    it('update sends [] when all were cleared, and the table hints disabled seats', () => {
+      const updated = { ...sd, disabledSeats: [] };
+      const { svc, fixture, el } = setup({ getRooms: () => of([sd]), updateRoom: vi.fn(() => of(updated)) }, false);
+      expect(rows(el)[0]).toContain('10 butacas');
+      expect(rows(el)[0]).toContain('(2 inhabilitadas)');
+      click(el, '.btn-edit');
+      fixture.detectChanges();
+      click(el, '.btn-clear-seats');
+      fixture.detectChanges();
+      (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+      expect(svc.updateRoom).toHaveBeenCalledWith(5, { name: 'Sala D', totalRows: 3, totalCols: 4, disabledSeats: [] });
+      expect(rows(el)[0]).toContain('12 butacas');
+      expect(rows(el)[0]).not.toContain('inhabilitada');
+    });
+
+    it('update replaces the set with the edited one', () => {
+      const { svc, fixture, el } = setup({ getRooms: () => of([sd]), updateRoom: vi.fn(() => of(sd)) }, false);
+      click(el, '.btn-edit');
+      fixture.detectChanges();
+      seat(el, 1, 1).click();
+      seat(el, 2, 3).click();
+      fixture.detectChanges();
+      (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+      const body = svc.updateRoom.mock.calls[0][1] as { disabledSeats: unknown[] };
+      expect(body.disabledSeats).toHaveLength(2);
+      expect(body.disabledSeats).toContainEqual({ rowNumber: 3, colNumber: 4 });
+      expect(body.disabledSeats).toContainEqual({ rowNumber: 2, colNumber: 3 });
+    });
+
+    it.each([
+      [409, 'No se puede inhabilitar la butaca Fila 3 Columna 4: tiene entradas vendidas para funciones futuras.'],
+      [400, 'La butaca Fila 9 Columna 9 no existe en la sala (3 filas x 4 columnas).']
+    ])('a %i on save shows the message, keeps the form and the selection', (status, msg) => {
+      const err = new HttpErrorResponse({ status, error: { error: msg } });
+      const { cmp, fixture, el } = setup({ getRooms: () => of([sd]), updateRoom: vi.fn(() => throwError(() => err)) }, false);
+      click(el, '.btn-edit');
+      fixture.detectChanges();
+      cmp.save();
+      fixture.detectChanges();
+      expect(el.querySelector('.alert-error')!.textContent).toContain(msg);
+      expect(el.querySelector('form')).not.toBeNull();
+      expect(seat(el, 3, 4).getAttribute('aria-pressed')).toBe('true');
+      expect(rows(el)[0]).toContain('(2 inhabilitadas)');
     });
   });
 });

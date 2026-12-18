@@ -219,3 +219,57 @@ describe('TicketsComponent DOM', () => {
     expect(buttons(fixture.nativeElement)).toHaveLength(0);
   });
 });
+
+describe('TicketsComponent disabled seats', () => {
+  const offRoom = { ...room, disabledSeats: [{ rowNumber: 1, colNumber: 2 }] };
+  const list = () => [{ ...fn(1), room: offRoom }];
+  const btns = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLButtonElement>('.seat'));
+
+  it('renders disabled seats as unavailable with a distinct class, label and legend', () => {
+    const { cmp, fixture, seats } = setup({ list });
+    cmp.selectFunction(1);
+    seats.get(1)![0].next([{ rowNumber: 2, colNumber: 2 }]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const all = btns(el);
+    expect(all).toHaveLength(9);
+    const off = all[1];
+    expect(off.disabled).toBe(true);
+    expect(off.classList).toContain('seat-off');
+    expect(off.classList).not.toContain('seat-taken');
+    expect(off.getAttribute('title')).toBe('Fuera de servicio');
+    expect(off.getAttribute('aria-label')).toBe('Fila 1, Butaca 2, fuera de servicio');
+    expect(all[4].classList).toContain('seat-taken');
+    expect(all[4].classList).not.toContain('seat-off');
+    expect(all[0].disabled).toBe(false);
+    expect(el.querySelector('.seat-legend')!.textContent).toContain('Fuera de servicio');
+  });
+
+  it('cannot select a disabled seat but can select others, and never buys a disabled one', () => {
+    const { cmp, fixture, buyTicket } = setup({ list });
+    cmp.selectFunction(1);
+    fixture.detectChanges();
+    const all = btns(fixture.nativeElement as HTMLElement);
+    all[1].click();
+    fixture.detectChanges();
+    expect(cmp.selectedSeat()).toBeNull();
+    all[0].click();
+    fixture.detectChanges();
+    expect(cmp.selectedSeat()).toEqual({ row: 1, col: 1 });
+    cmp.selectSeat(1, 2);
+    expect(cmp.selectedSeat()).toEqual({ row: 1, col: 1 });
+    expect(buyTicket).not.toHaveBeenCalled();
+  });
+
+  it('shows the backend "fuera de servicio" 400 like other errors', () => {
+    const msg = 'La butaca Fila 1 Columna 2 está fuera de servicio.';
+    const { cmp, fixture, buyTicket } = setup({ list });
+    buyTicket.mockReturnValue({ subscribe: (o: { error: (e: unknown) => void }) => o.error(new HttpErrorResponse({ status: 400, error: { error: msg } })) });
+    cmp.selectFunction(1);
+    cmp.selectSeat(1, 1);
+    cmp.confirmPurchase();
+    fixture.detectChanges();
+    expect(cmp.message()).toEqual({ type: 'error', text: msg });
+    expect(cmp.buying()).toBe(false);
+  });
+});

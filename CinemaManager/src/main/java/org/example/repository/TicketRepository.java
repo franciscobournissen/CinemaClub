@@ -16,6 +16,11 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
             "WHERE t.function.id = :functionId ORDER BY t.rowNumber, t.colNumber")
     List<org.example.dto.SeatDTO> findOccupiedSeats(@Param("functionId") Long functionId);
 
+    @Query("SELECT DISTINCT new org.example.dto.SeatDTO(t.rowNumber, t.colNumber) FROM Ticket t "
+            + "WHERE t.function.room.id = :roomId AND t.function.startTime > :now")
+    List<org.example.dto.SeatDTO> findSoldSeatsForFutureFunctions(@Param("roomId") Long roomId,
+                                                                   @Param("now") java.time.LocalDateTime now);
+
     List<Ticket> findByUserId(Long userId);
 
     long countByFunctionRoomId(Long roomId);

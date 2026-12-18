@@ -75,6 +75,46 @@ class CinemaFunctionServiceTest {
         return new CinemaFunction(m, r, start, 100);
     }
 
+    private CinemaRoom fullyDisabledRoom() {
+        CinemaRoom z = new CinemaRoom("Sala Z", 1, 2);
+        z.setId(1L);
+        z.setDisabledSeats(new java.util.HashSet<>(List.of(new org.example.model.SeatPosition(1, 1), new org.example.model.SeatPosition(1, 2))));
+        return z;
+    }
+
+    private static final String ZERO_MSG = "La sala «Sala Z» no tiene butacas habilitadas.";
+
+    @Test
+    void checkCreateEditRejectZeroCapacityRoom() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom z = fullyDisabledRoom();
+        stubMovieRoom(dune, z);
+        lenient().when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of());
+        assertEquals(List.of(ZERO_MSG), service.checkFunction(new FunctionCheckRequest(1L, 1L, base, 100)).errors());
+        assertEquals(ZERO_MSG, isEx(IllegalArgumentException.class, () -> service.createFunction(1L, 1L, new CinemaFunction(null, null, base, 100))));
+        verify(functionRepository, never()).save(any());
+        stubEditable(5, dune, z, base, 0);
+        assertEquals(ZERO_MSG, isEx(IllegalArgumentException.class, () -> service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, base, 100))));
+        assertTrue(service.checkFunction(new FunctionCheckRequest(1L, 1L, base, 100, 5L)).errors().contains(ZERO_MSG));
+    }
+
+    @Test
+    void priceOnlyEditWithTicketsIgnoresZeroCapacityRule() {
+        Movie dune = movie(1, "Dune", 120);
+        stubEditable(5, dune, fullyDisabledRoom(), base, 3);
+        assertEquals(250, service.updateFunction(5L, new FunctionUpdateRequest(1L, 1L, base, 250)).orElseThrow().getPrice());
+    }
+
+    @Test
+    void roomWithSomeEnabledSeatsIsUnaffected() {
+        Movie dune = movie(1, "Dune", 120);
+        CinemaRoom r = fullyDisabledRoom();
+        r.setTotalCols(3);
+        stubMovieRoom(dune, r);
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of());
+        assertTrue(service.checkFunction(new FunctionCheckRequest(1L, 1L, base, 100)).errors().isEmpty());
+    }
+
     @Test
     void checkValidSlotHasNoErrorsAndEndTimeExcludesBuffer() {
         Movie dune = movie(1, "Dune", 120);

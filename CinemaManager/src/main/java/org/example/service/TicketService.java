@@ -70,6 +70,10 @@ public class TicketService {
                     + room.getName() + " (" + room.getTotalRows() + " filas x " + room.getTotalCols() + " columnas).");
         }
 
+        if (room.isSeatDisabled(row, col)) {
+            throw new IllegalArgumentException("La butaca Fila " + row + " Columna " + col + " está fuera de servicio.");
+        }
+
         Ticket newTicket = new Ticket(user, function, row, col, function.getPrice());
         try {
             return ticketRepository.saveAndFlush(newTicket);
@@ -101,7 +105,7 @@ public class TicketService {
 
         List<org.example.dto.RoomOccupancyDTO> rooms = roomRepository.findAll().stream()
                 .map(room -> {
-                    int capacity = room.getTotalRows() * room.getTotalCols();
+                    int capacity = room.getCapacity();
                     long functions = functionRepository.countByRoomId(room.getId());
                     long ticketsSold = ticketRepository.countByFunctionRoomId(room.getId());
 
@@ -168,7 +172,7 @@ public class TicketService {
                 .forEach(c -> sold.put(c.functionId(), c.ticketsSold()));
         return next.stream()
                 .map(f -> {
-                    int capacity = f.getRoom().getTotalRows() * f.getRoom().getTotalCols();
+                    int capacity = f.getRoom().getCapacity();
                     long count = sold.getOrDefault(f.getId(), 0L);
                     return new org.example.dto.FunctionOccupancyDTO(f.getId(), f.getMovie().getTitle(),
                             f.getRoom().getName(), f.getStartTime(), capacity, count, percentage(count, capacity));

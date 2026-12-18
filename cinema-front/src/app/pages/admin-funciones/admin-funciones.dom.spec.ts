@@ -9,7 +9,7 @@ import { RoomService } from '../../services/room.service';
 const dune = { id: 1, title: 'Dune', lengthMin: 155, genre: 'Ciencia ficción', classification: 'ATP' };
 const roomA = { id: 5, name: 'Sala A - IMAX', totalRows: 10, totalCols: 12 };
 
-function setup(errors: string[]) {
+function setup(errors: string[], room: object = roomA) {
   TestBed.configureTestingModule({
     providers: [
       {
@@ -21,7 +21,7 @@ function setup(errors: string[]) {
         }
       },
       { provide: MovieService, useValue: { getMovies: () => of([dune]) } },
-      { provide: RoomService, useValue: { getRooms: () => of([roomA]) } }
+      { provide: RoomService, useValue: { getRooms: () => of([room]) } }
     ]
   });
   const fixture = TestBed.createComponent(AdminFuncionesComponent);
@@ -62,4 +62,13 @@ describe('AdminFunciones review step DOM', () => {
     fixture.detectChanges();
     expect(publish().disabled).toBe(false);
   });
+
+  it('uses the reduced capacity (rows*cols - disabled) in the summary and the room select', () => {
+    const room = { ...roomA, disabledSeats: [{ rowNumber: 1, colNumber: 1 }, { rowNumber: 2, colNumber: 2 }] };
+    const { el } = setup([], room);
+    const text = el.querySelector('.summary')!.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('capacidad 118 butacas (10 x 12)');
+    expect(text).not.toContain('120 butacas');
+  });
 });
+

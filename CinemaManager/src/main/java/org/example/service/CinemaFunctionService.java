@@ -114,6 +114,9 @@ public class CinemaFunctionService {
         if (price <= 0) {
             invalid.add("El precio debe ser mayor a 0.");
         }
+        if (room.getCapacity() == 0) {
+            invalid.add("La sala «" + room.getName() + "» no tiene butacas habilitadas.");
+        }
         if (start != null) {
             LocalDateTime newEnd = start.plusMinutes(movie.getLengthMin() + CLEANING_BUFFER_MIN);
             LocalDateTime earliestStart = earliestCandidateStart(start, movieRepository.findMaxLengthMin());

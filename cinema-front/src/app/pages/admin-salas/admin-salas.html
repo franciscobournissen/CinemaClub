@@ -30,7 +30,36 @@
         <label for="room-cols">Columnas (1-{{ maxCols }})</label>
         <input id="room-cols" type="number" min="1" [attr.max]="maxCols" step="1" required [value]="cols() ?? ''" (input)="onColsInput($any($event.target).value)" />
       </div>
-      <p class="field-wide hint capacity-preview">Capacidad: {{ capacity() }} butacas</p>
+      @if (seatRows().length) {
+        <div class="field-wide seat-editor">
+          <p class="seat-editor-title" id="seat-editor-title">Butacas fuera de servicio</p>
+          <p class="hint">Tocá una butaca para marcarla como fuera de servicio (por ejemplo, por mantenimiento). Tocala de nuevo para habilitarla.</p>
+          <div class="seat-scroll" role="group" aria-labelledby="seat-editor-title">
+            <div class="seat-screen">Pantalla</div>
+            <div class="seat-map" [style.--cols]="seatCols().length">
+              @for (row of seatRows(); track row) {
+                @for (col of seatCols(); track col) {
+                  <button
+                    type="button"
+                    class="seat-btn"
+                    [class.seat-off]="isDisabled(row, col)"
+                    [attr.aria-pressed]="isDisabled(row, col)"
+                    [attr.aria-label]="'Fila ' + row + ', Butaca ' + col + ', ' + (isDisabled(row, col) ? 'fuera de servicio' : 'disponible')"
+                    [attr.title]="'Fila ' + row + ', Butaca ' + col"
+                    (click)="toggleSeat(row, col)"
+                  >{{ col }}</button>
+                }
+              }
+            </div>
+          </div>
+          <div class="seat-legend">
+            <span><span class="seat-swatch"></span> Disponible</span>
+            <span><span class="seat-swatch seat-swatch-off"></span> Fuera de servicio</span>
+            <button type="button" class="btn btn-secondary btn-clear-seats" [disabled]="!disabledSeats().length" (click)="clearDisabled()">Limpiar selección</button>
+          </div>
+        </div>
+      }
+      <p class="field-wide hint capacity-preview">Butacas inhabilitadas: {{ disabledSeats().length }} · Capacidad: {{ capacity() }} butacas</p>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary" [disabled]="!valid() || saving()">
           {{ saving() ? 'Guardando…' : (editing() ? 'Guardar cambios' : 'Crear sala') }}
@@ -63,7 +92,7 @@
             <tr class="room-row">
               <td>{{ r.name }}</td>
               <td>{{ r.totalRows }} x {{ r.totalCols }}</td>
-              <td>{{ r.totalRows * r.totalCols }} butacas</td>
+              <td>{{ roomCapacity(r) }} butacas@if (disabledCount(r); as n) { <span class="hint disabled-hint">({{ n }} {{ n === 1 ? 'inhabilitada' : 'inhabilitadas' }})</span> }</td>
               <td class="actions">
                 @if (confirmingId() === r.id) {
                   <span class="confirm">¿Eliminar?</span>

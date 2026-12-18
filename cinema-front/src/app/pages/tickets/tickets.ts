@@ -11,6 +11,7 @@ import { TicketService } from '../../services/ticket.service';
 import { CinemaFunction } from '../../models/cinema-function.model';
 import { TicketResponse } from '../../models/ticket.model';
 import { ApiError } from '../../models/api-error.model';
+import { isSeatDisabled } from '../../utils/room-capacity';
 import { NOW, isUpcoming } from '../../utils/function-time';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 
@@ -162,13 +163,18 @@ export class TicketsComponent implements OnInit {
     return this.occupiedSeats().has(this.seatKey(row, col));
   }
 
+  isDisabledSeat(row: number, col: number): boolean {
+    const room = this.selectedFunction()?.room;
+    return !!room && isSeatDisabled(room, row, col);
+  }
+
   isSelected(row: number, col: number): boolean {
     const seat = this.selectedSeat();
     return !!seat && seat.row === row && seat.col === col;
   }
 
   selectSeat(row: number, col: number) {
-    if (this.isOccupied(row, col)) {
+    if (this.isOccupied(row, col) || this.isDisabledSeat(row, col)) {
       return;
     }
     this.selectedSeat.set({ row, col });
