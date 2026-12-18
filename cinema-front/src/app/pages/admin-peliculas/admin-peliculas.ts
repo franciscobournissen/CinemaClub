@@ -43,6 +43,9 @@ export class AdminPeliculasComponent implements OnInit {
   classification = signal('ATP');
   description = signal('');
 
+  /** Id de la película que se está editando; null si el formulario es de alta. */
+  editingId = signal<number | null>(null);
+
   saving = signal(false);
   message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -61,6 +64,24 @@ export class AdminPeliculasComponent implements OnInit {
     return t.length > 0 && t.length <= 100
       && (this.genres().length > 0 || this.genreInput().trim().length > 0)
       && len !== null && Number.isFinite(len) && len >= 10;
+  });
+
+  /** Película que se está editando (null en modo alta). */
+  private editingMovie = computed(() => {
+    const id = this.editingId();
+    return id === null ? null : this.movies().find(m => m.id === id) ?? null;
+  });
+
+  /** En modo edición, indica si el formulario difiere de la película original. */
+  changed = computed(() => {
+    const m = this.editingMovie();
+    if (!m) return false;
+    const g = this.genres();
+    return this.title().trim() !== m.title.trim()
+      || g.length !== m.genres.length || g.some((x, i) => x !== m.genres[i])
+      || this.lengthMin() !== m.lengthMin
+      || this.classification() !== m.classification
+      || this.description().trim() !== (m.description ?? '').trim();
   });
 
   hasHorror = computed(() => this.genres().some(g => g.toLowerCase() === 'terror'));
@@ -136,6 +157,7 @@ export class AdminPeliculasComponent implements OnInit {
   }
 
   openForm() {
+    this.resetForm();
     this.formOpen.set(true);
     this.focusField('movie-title');
   }
@@ -146,7 +168,72 @@ export class AdminPeliculasComponent implements OnInit {
     this.formOpen.set(false);
   }
 
+  openEdit(id: number) {
+    if (this.saving() || this.deletingId() !== null) return;
+    const m = this.movies().find(x => x.id === id);
+    if (!m) return;
+    this.resetForm();
+    this.editingId.set(id);
+    this.title.set(m.title);
+    this.genres.set([...m.genres]);
+    this.lengthMin.set(m.lengthMin);
+    this.classification.set(m.classification);
+    this.description.set(m.description ?? '');
+    this.message.set(null);
+    this.formOpen.set(true);
+    this.focusField('movie-title');
+  }
+
+  submit() {
+    if (this.editingId() !== null) this.update();
+    else this.create();
+  }
+
+  update() {
+    const id = this.editingId();
+    if (id === null || this.saving()) return;
+    if (this.genreInput().trim() && !this.addGenre()) return;
+    if (!this.valid() || !this.changed()) return;
+    const desc = this.description().trim();
+    this.saving.set(true);
+    this.message.set(null);
+    this.movieService.updateMovie(id, {
+      title: this.title().trim(),
+      genres: [...this.genres()],
+      lengthMin: this.lengthMin() as number,
+      classification: this.classification(),
+      ...(desc ? { description: desc } : {})
+    }).subscribe({
+      next: (saved) => {
+        this.movies.update(list => list.map(m => m.id === id ? saved : m));
+        this.resetForm();
+        this.formOpen.set(false);
+        this.saving.set(false);
+        this.message.set({ type: 'success', text: `Película «${saved.title}» actualizada.` });
+      },
+      error: (err) => {
+        this.saving.set(false);
+        if (err?.status === 404) {
+          this.movies.update(list => list.filter(m => m.id !== id));
+          this.resetForm();
+          this.formOpen.set(false);
+          this.message.set({ type: 'error', text: 'La película ya no existe.' });
+        } else {
+          this.message.set({ type: 'error', text: extractErrorMessage(err, 'No pudimos guardar los cambios. Intentá de nuevo.') });
+        }
+      }
+    });
+  }
+
+  /** Cierra el formulario si estaba editando la película indicada (ya no existe). */
+  private closeFormIfEditing(id: number) {
+    if (this.editingId() !== id) return;
+    this.resetForm();
+    this.formOpen.set(false);
+  }
+
   private resetForm() {
+    this.editingId.set(null);
     this.title.set('');
     this.genres.set([]);
     this.genreInput.set('');
@@ -207,6 +294,7 @@ export class AdminPeliculasComponent implements OnInit {
         if (err?.status === 404) {
           this.deleteTarget.set(null);
           this.movies.update(list => list.filter(m => m.id !== id));
+          this.closeFormIfEditing(id);
           this.message.set({ type: 'error', text: 'La película ya no existe.' });
         } else {
           this.impactFailed.set(true);
@@ -232,6 +320,7 @@ export class AdminPeliculasComponent implements OnInit {
     this.movieService.deleteMovie(id).subscribe({
       next: () => {
         this.movies.update(list => list.filter(m => m.id !== id));
+        this.closeFormIfEditing(id);
         this.deletingId.set(null);
         this.deleteTarget.set(null);
         const parts: string[] = [];
@@ -247,7 +336,10 @@ export class AdminPeliculasComponent implements OnInit {
           ? 'La película ya no existe.'
           : extractErrorMessage(err, 'No pudimos eliminar la película. Intentá de nuevo.');
         this.message.set({ type: 'error', text });
-        if (err?.status === 404) this.movies.update(list => list.filter(m => m.id !== id));
+        if (err?.status === 404) {
+          this.movies.update(list => list.filter(m => m.id !== id));
+          this.closeFormIfEditing(id);
+        }
       }
     });
   }
