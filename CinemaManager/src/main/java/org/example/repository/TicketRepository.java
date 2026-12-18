@@ -60,6 +60,18 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     @Query("delete from Ticket t where t.function.id in (select f.id from CinemaFunction f where f.movie.id = :movieId)")
     int deleteByMovieId(@Param("movieId") Long movieId);
 
+    /** Hard-deletes the tickets of every function of a room; returns how many rows were removed. */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from Ticket t where t.function.id in (select f.id from CinemaFunction f where f.room.id = :roomId)")
+    int deleteByRoomId(@Param("roomId") Long roomId);
+
+    /** Tickets of all functions of a room, and those of functions starting after {@code now}, in one query. */
+    @Query("select new org.example.dto.TotalAndUpcoming(count(t), "
+            + "coalesce(sum(case when f.startTime > :now then 1L else 0L end), 0L)) "
+            + "from Ticket t join t.function f where f.room.id = :roomId")
+    org.example.dto.TotalAndUpcoming countTicketsByRoomId(@Param("roomId") Long roomId,
+                                                          @Param("now") java.time.LocalDateTime now);
+
     /** Tickets of all functions of a movie, and those of functions starting after {@code now}, in one query. */
     @Query("select new org.example.dto.TotalAndUpcoming(count(t), "
             + "coalesce(sum(case when f.startTime > :now then 1L else 0L end), 0L)) "

@@ -200,37 +200,101 @@ class RoomServiceTest {
 
     // ---- delete ----
 
-    @Test
-    void delete_unknownIsEmpty() {
-        when(roomRepository.findById(9L)).thenReturn(Optional.empty());
-        assertTrue(service.deleteRoom(9L).isEmpty());
-        verify(roomRepository, never()).deleteById(any());
+    private ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> captureLog() {
+        var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        appender.start();
+        ((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(RoomService.class)).addAppender(appender);
+        return appender;
     }
 
     @Test
-    void delete_freeRoomDeletedAndReturned() {
-        when(roomRepository.findById(1L)).thenReturn(Optional.of(existing()));
-        when(functionRepository.countByRoomId(1L)).thenReturn(0L);
-        assertEquals("Sala 1", service.deleteRoom(1L).orElseThrow().getName());
+    void delete_unknownIsEmptyAndDeletesNothing() {
+        when(roomRepository.findById(9L)).thenReturn(Optional.empty());
+        assertTrue(service.deleteRoom(9L, 7L).isEmpty());
+        verify(roomRepository, never()).deleteById(any());
+        verify(ticketRepository, never()).deleteByRoomId(any());
+        verify(functionRepository, never()).deleteByRoomId(any());
+    }
+
+    @Test
+    void delete_withFunctionsAndTicketsCascadesInOrderAndReturnsRoom() {
+        CinemaRoom r = existing();
+        when(roomRepository.findById(1L)).thenReturn(Optional.of(r));
+        when(ticketRepository.deleteByRoomId(1L)).thenReturn(12);
+        when(functionRepository.deleteByRoomId(1L)).thenReturn(3);
+        assertSame(r, service.deleteRoom(1L, 7L).orElseThrow());
+        var order = inOrder(ticketRepository, functionRepository, roomRepository);
+        order.verify(ticketRepository).deleteByRoomId(1L);
+        order.verify(functionRepository).deleteByRoomId(1L);
+        order.verify(roomRepository).deleteById(1L);
+    }
+
+    @Test
+    void delete_withoutFunctionsDeletes() {
+        CinemaRoom r = existing();
+        when(roomRepository.findById(1L)).thenReturn(Optional.of(r));
+        assertSame(r, service.deleteRoom(1L, 7L).orElseThrow());
         verify(roomRepository).deleteById(1L);
     }
 
     @Test
-    void delete_singularMessage() {
+    void delete_failureWhileDeletingFunctionsPropagatesAndRoomIsNotDeleted() {
         when(roomRepository.findById(1L)).thenReturn(Optional.of(existing()));
-        when(functionRepository.countByRoomId(1L)).thenReturn(1L);
-        String msg = assertThrows(IllegalStateException.class, () -> service.deleteRoom(1L)).getMessage();
-        assertEquals("No se puede eliminar «Sala 1»: tiene 1 función programada. Eliminá o reprogramá sus funciones primero.", msg);
+        when(functionRepository.deleteByRoomId(1L)).thenThrow(new IllegalStateException("boom"));
+        assertThrows(IllegalStateException.class, () -> service.deleteRoom(1L, 7L));
         verify(roomRepository, never()).deleteById(any());
     }
 
     @Test
-    void delete_pluralMessage() {
+    void delete_isTransactionalSoAFailureRollsEverythingBack() throws Exception {
+        assertNotNull(RoomService.class.getMethod("deleteRoom", Long.class, Long.class)
+                .getAnnotation(org.springframework.transaction.annotation.Transactional.class));
+        assertTrue(RoomService.class.getMethod("getDeleteImpact", Long.class)
+                .getAnnotation(org.springframework.transaction.annotation.Transactional.class).readOnly());
+    }
+
+    @Test
+    void delete_writesAuditLineWithActorNameAndCounts() {
+        var appender = captureLog();
+        try {
+            when(roomRepository.findById(1L)).thenReturn(Optional.of(existing()));
+            when(ticketRepository.deleteByRoomId(1L)).thenReturn(12);
+            when(functionRepository.deleteByRoomId(1L)).thenReturn(3);
+            service.deleteRoom(1L, 7L);
+            assertEquals(1, appender.list.size());
+            assertEquals(ch.qos.logback.classic.Level.INFO, appender.list.get(0).getLevel());
+            assertEquals("Admin 7 eliminó la sala 1 («Sala 1»): se eliminaron 3 funciones y 12 entradas vendidas",
+                    appender.list.get(0).getFormattedMessage());
+        } finally {
+            ((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(RoomService.class)).detachAppender(appender);
+        }
+    }
+
+    // ---- delete impact ----
+
+    @Test
+    void impact_unknownIsEmpty() {
+        when(roomRepository.findById(9L)).thenReturn(Optional.empty());
+        assertTrue(service.getDeleteImpact(9L).isEmpty());
+    }
+
+    @Test
+    void impact_combinesCountsAndUsesClockNowWithoutDeleting() {
         when(roomRepository.findById(1L)).thenReturn(Optional.of(existing()));
-        when(functionRepository.countByRoomId(1L)).thenReturn(3L);
-        String msg = assertThrows(IllegalStateException.class, () -> service.deleteRoom(1L)).getMessage();
-        assertEquals("No se puede eliminar «Sala 1»: tiene 3 funciones programadas. Eliminá o reprogramá sus funciones primero.", msg);
+        when(functionRepository.countFunctionsByRoomId(1L, NOW)).thenReturn(new org.example.dto.TotalAndUpcoming(4, 1));
+        when(ticketRepository.countTicketsByRoomId(1L, NOW)).thenReturn(new org.example.dto.TotalAndUpcoming(9, 2));
+        assertEquals(new org.example.dto.RoomImpactDTO(4, 1, 9, 2), service.getDeleteImpact(1L).orElseThrow());
         verify(roomRepository, never()).deleteById(any());
+        verify(ticketRepository, never()).deleteByRoomId(any());
+        verify(functionRepository, never()).deleteByRoomId(any());
+    }
+
+    @Test
+    void impact_zeroCases() {
+        when(roomRepository.findById(1L)).thenReturn(Optional.of(existing()));
+        when(functionRepository.countFunctionsByRoomId(1L, NOW)).thenReturn(new org.example.dto.TotalAndUpcoming(0, 0));
+        when(ticketRepository.countTicketsByRoomId(1L, NOW)).thenReturn(new org.example.dto.TotalAndUpcoming(0, 0));
+        assertEquals(new org.example.dto.RoomImpactDTO(0, 0, 0, 0), service.getDeleteImpact(1L).orElseThrow());
     }
 
     // ---- disabled seats ----
