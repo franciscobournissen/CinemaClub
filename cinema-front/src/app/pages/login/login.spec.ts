@@ -52,6 +52,40 @@ describe('LoginComponent DOM', () => {
     expect(el.querySelector('.alert-error')!.textContent).toContain('Credenciales inválidas');
   });
 
+  it('shows the 401 message for wrong credentials and the exact server text on 429', async () => {
+    const { fixture, el, login } = setup();
+    const wrong$ = new Subject<never>();
+    login.mockReturnValueOnce(wrong$);
+    await type(fixture, 'email', 'a@b.com');
+    await type(fixture, 'password', 'mala');
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    wrong$.error(new HttpErrorResponse({ status: 401, error: { error: 'Email o contraseña incorrectos.', status: 401, timestamp: 't' } }));
+    fixture.detectChanges();
+    expect(el.querySelector('.alert-error')!.textContent!.trim()).toBe('Email o contraseña incorrectos.');
+
+    const blocked$ = new Subject<never>();
+    login.mockReturnValueOnce(blocked$);
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    const message = 'Demasiados intentos fallidos. Probá de nuevo en 15 minutos.';
+    blocked$.error(new HttpErrorResponse({ status: 429, error: { error: message, status: 429, timestamp: 't' } }));
+    fixture.detectChanges();
+    const text = el.querySelector('.alert-error')!.textContent!.trim();
+    expect(text).toBe(message);
+    expect(text).not.toContain('incorrectos');
+  });
+
+  it('falls back to the generic message when the error has no readable body', async () => {
+    const { fixture, el, login } = setup();
+    const res$ = new Subject<never>();
+    login.mockReturnValue(res$);
+    await type(fixture, 'email', 'a@b.com');
+    await type(fixture, 'password', 'mala');
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    res$.error(new HttpErrorResponse({ status: 429, error: null }));
+    fixture.detectChanges();
+    expect(el.querySelector('.alert-error')!.textContent).toContain('No se pudo iniciar sesión. Probá de nuevo.');
+  });
+
   it('ignores a second submit while loading', () => {
     const { cmp, login } = setup();
     login.mockReturnValue(new Subject());

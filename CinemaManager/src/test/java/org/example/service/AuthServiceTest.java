@@ -3,6 +3,7 @@ package org.example.service;
 import org.example.dto.AuthResponse;
 import org.example.dto.LoginRequest;
 import org.example.dto.RegisterRequest;
+import org.example.exception.TooManyLoginAttemptsException;
 import org.example.model.Role;
 import org.example.model.User;
 import org.example.repository.UserRepository;
@@ -25,13 +26,16 @@ class AuthServiceTest {
     private PasswordEncoder encoder;
     private JwtService jwt;
     private AuthService service;
+    private LoginAttemptServiceTest.MutableClock clock;
+    private static final String IP = "10.0.0.1";
 
     @BeforeEach
     void setUp() {
         users = mock(UserRepository.class);
         encoder = new BCryptPasswordEncoder();
         jwt = new JwtService("test-secret-test-secret-test-secret-123456", 60);
-        service = new AuthService(users, encoder, jwt);
+        clock = new LoginAttemptServiceTest.MutableClock();
+        service = new AuthService(users, encoder, jwt, new LoginAttemptService(clock, 5, 20, 15));
         when(users.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             u.setId(10L);
@@ -88,7 +92,7 @@ class AuthServiceTest {
         admin.setRole(Role.ADMIN);
         when(users.findByEmail("gerente@cineastral.test")).thenReturn(Optional.of(admin));
 
-        AuthResponse res = service.login(new LoginRequest("gerente@cineastral.test", "admin1234"));
+        AuthResponse res = service.login(new LoginRequest("gerente@cineastral.test", "admin1234"), IP);
 
         assertEquals(Role.ADMIN, res.role());
         assertEquals(Role.ADMIN, jwt.parse(res.token()).orElseThrow().role());
@@ -101,9 +105,9 @@ class AuthServiceTest {
         when(users.findByEmail("nadie@example.com")).thenReturn(Optional.empty());
 
         assertThrows(BadCredentialsException.class,
-                () -> service.login(new LoginRequest("ana@example.com", "incorrecta")));
+                () -> service.login(new LoginRequest("ana@example.com", "incorrecta"), IP));
         assertThrows(BadCredentialsException.class,
-                () -> service.login(new LoginRequest("nadie@example.com", "demo1234")));
+                () -> service.login(new LoginRequest("nadie@example.com", "demo1234"), IP));
     }
 
     @Test
@@ -112,7 +116,7 @@ class AuthServiceTest {
         when(users.findByEmail("old@example.com")).thenReturn(Optional.of(legacy));
 
         assertThrows(BadCredentialsException.class,
-                () -> service.login(new LoginRequest("old@example.com", "plaintext")));
+                () -> service.login(new LoginRequest("old@example.com", "plaintext"), IP));
     }
 
     @Test
@@ -133,7 +137,7 @@ class AuthServiceTest {
         assertEquals("El cuerpo de la solicitud es obligatorio.",
                 assertThrows(IllegalArgumentException.class, () -> service.register(null)).getMessage());
         assertEquals("El cuerpo de la solicitud es obligatorio.",
-                assertThrows(IllegalArgumentException.class, () -> service.login(null)).getMessage());
+                assertThrows(IllegalArgumentException.class, () -> service.login(null, IP)).getMessage());
     }
 
     @Test
@@ -148,10 +152,10 @@ class AuthServiceTest {
     @Test
     void loginUnknownEmailStillRunsOneBcryptMatch() {
         PasswordEncoder spy = spy(new BCryptPasswordEncoder());
-        AuthService s = new AuthService(users, spy, jwt);
+        AuthService s = new AuthService(users, spy, jwt, new LoginAttemptService(clock, 5, 20, 15));
         when(users.findByEmail("nadie@example.com")).thenReturn(Optional.empty());
         BadCredentialsException ex = assertThrows(BadCredentialsException.class,
-                () -> s.login(new LoginRequest("nadie@example.com", "whatever1")));
+                () -> s.login(new LoginRequest("nadie@example.com", "whatever1"), IP));
         assertEquals("Email o contraseña incorrectos.", ex.getMessage());
         verify(spy, times(1)).matches(eq("whatever1"), startsWith("$2"));
     }
@@ -160,6 +164,108 @@ class AuthServiceTest {
     void loginUnknownEmailWithNullPasswordIsStillBadCredentials() {
         when(users.findByEmail("nadie@example.com")).thenReturn(Optional.empty());
         assertThrows(BadCredentialsException.class,
-                () -> service.login(new LoginRequest("nadie@example.com", null)));
+                () -> service.login(new LoginRequest("nadie@example.com", null), IP));
+    }
+
+    // ---- login rate limiting ----
+
+    private void stubAna() {
+        User ana = new User("Ana", "ana@example.com", encoder.encode("demo1234"));
+        ana.setId(3L);
+        ana.setRole(Role.CLIENT);
+        when(users.findByEmail("ana@example.com")).thenReturn(Optional.of(ana));
+        when(users.findByEmail("nadie@example.com")).thenReturn(Optional.empty());
+    }
+
+    private void wrongPassword(String email) {
+        assertThrows(BadCredentialsException.class,
+                () -> service.login(new LoginRequest(email, "incorrecta"), IP));
+    }
+
+    @Test
+    void fifthWrongPasswordStillAnswersBadCredentialsAndThenLoginIsBlockedEvenWithTheCorrectPassword() {
+        stubAna();
+        for (int i = 0; i < 5; i++) {
+            wrongPassword("ana@example.com");
+        }
+        clearInvocations(users);
+        TooManyLoginAttemptsException ex = assertThrows(TooManyLoginAttemptsException.class,
+                () -> service.login(new LoginRequest("ana@example.com", "demo1234"), IP));
+        assertEquals(900, ex.getRetryAfterSeconds());
+        // rejected before touching the database or the password
+        verifyNoInteractions(users);
+
+        clock.advance(java.time.Duration.ofMinutes(15));
+        assertEquals("ana@example.com", service.login(new LoginRequest("ana@example.com", "demo1234"), IP).email());
+    }
+
+    @Test
+    void unknownEmailsAreCountedExactlyLikeKnownOnes() {
+        stubAna();
+        for (int i = 0; i < 5; i++) {
+            wrongPassword("nadie@example.com");
+        }
+        assertThrows(TooManyLoginAttemptsException.class,
+                () -> service.login(new LoginRequest("nadie@example.com", "x"), IP));
+        assertThrows(TooManyLoginAttemptsException.class,
+                () -> service.login(new LoginRequest(" Nadie@Example.com ", "x"), IP));
+    }
+
+    @Test
+    void nullPasswordCountsAsAFailure() {
+        stubAna();
+        for (int i = 0; i < 5; i++) {
+            assertThrows(BadCredentialsException.class,
+                    () -> service.login(new LoginRequest("ana@example.com", null), IP));
+        }
+        assertThrows(TooManyLoginAttemptsException.class,
+                () -> service.login(new LoginRequest("ana@example.com", "demo1234"), IP));
+    }
+
+    @Test
+    void invalidBodyIsNotCounted() {
+        for (int i = 0; i < 10; i++) {
+            assertThrows(IllegalArgumentException.class, () -> service.login(null, IP));
+        }
+        stubAna();
+        assertDoesNotThrow(() -> service.login(new LoginRequest("ana@example.com", "demo1234"), IP));
+    }
+
+    @Test
+    void unexpectedErrorsAreNotCounted() {
+        when(users.findByEmail("ana@example.com")).thenThrow(new IllegalStateException("db down"));
+        for (int i = 0; i < 10; i++) {
+            assertThrows(IllegalStateException.class,
+                    () -> service.login(new LoginRequest("ana@example.com", "demo1234"), IP));
+        }
+        reset(users);
+        stubAna();
+        assertDoesNotThrow(() -> service.login(new LoginRequest("ana@example.com", "demo1234"), IP));
+    }
+
+    @Test
+    void successfulLoginResetsTheAccountCounter() {
+        stubAna();
+        for (int i = 0; i < 4; i++) {
+            wrongPassword("ana@example.com");
+        }
+        service.login(new LoginRequest("ana@example.com", "demo1234"), IP);
+        for (int i = 0; i < 5; i++) {
+            wrongPassword("ana@example.com");
+        }
+        assertThrows(TooManyLoginAttemptsException.class,
+                () -> service.login(new LoginRequest("ana@example.com", "demo1234"), IP));
+    }
+
+    @Test
+    void ipCapBlocksEveryAccountOfThatIpButNotOtherIps() {
+        stubAna();
+        for (int i = 0; i < 20; i++) {
+            assertThrows(BadCredentialsException.class,
+                    () -> service.login(new LoginRequest("nadie@example.com".replace("nadie", "n" + System.nanoTime()), "x"), IP));
+        }
+        assertThrows(TooManyLoginAttemptsException.class,
+                () -> service.login(new LoginRequest("ana@example.com", "demo1234"), IP));
+        assertDoesNotThrow(() -> service.login(new LoginRequest("ana@example.com", "demo1234"), "10.9.9.9"));
     }
 }

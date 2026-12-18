@@ -89,10 +89,46 @@ class SecurityRulesTest {
 
     @Test
     void login_isPublicAndBadCredentialsIs401() throws Exception {
-        when(authService.login(any())).thenThrow(new BadCredentialsException("x"));
+        when(authService.login(any(), any())).thenThrow(new BadCredentialsException("x"));
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"a@a.com\",\"password\":\"bad\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void login_tooManyAttemptsIs429WithErrorShapeAndRetryAfterHeader() throws Exception {
+        when(authService.login(any(), any()))
+                .thenThrow(new org.example.exception.TooManyLoginAttemptsException(125));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"a@a.com\",\"password\":\"bad\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "125"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.error").value("Demasiados intentos fallidos. Probá de nuevo en 3 minutos."))
+                .andExpect(jsonPath("$.status").value(429))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+    }
+
+    @Test
+    void login_usesOnlyTheRemoteAddressAndIgnoresForwardedHeaders() throws Exception {
+        when(authService.login(any(), any())).thenReturn(new AuthResponse("tok", 5L, "N", "n@n.com", Role.CLIENT));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"n@n.com\",\"password\":\"secreta1\"}")
+                        .header("X-Forwarded-For", "6.6.6.6")
+                        .header("X-Real-IP", "7.7.7.7")
+                        .header("Forwarded", "for=8.8.8.8")
+                        .with(r -> {
+                            r.setRemoteAddr("10.1.2.3");
+                            return r;
+                        }))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("tok"))
+                .andExpect(jsonPath("$.userId").value(5))
+                .andExpect(jsonPath("$.name").value("N"))
+                .andExpect(jsonPath("$.email").value("n@n.com"))
+                .andExpect(jsonPath("$.role").value("CLIENT"));
+        org.mockito.Mockito.verify(authService).login(
+                new org.example.dto.LoginRequest("n@n.com", "secreta1"), "10.1.2.3");
     }
 
     @Test

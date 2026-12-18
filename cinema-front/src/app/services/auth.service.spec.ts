@@ -52,6 +52,23 @@ describe('AuthService', () => {
     expect(localStorage.getItem(SESSION_KEY)).toBeNull();
   });
 
+  it('login surfaces the 401 and 429 bodies untouched and stores no session', () => {
+    const { service, http } = setup();
+    const errors: { status: number; error: unknown }[] = [];
+    const attempt = () => service.login({ email: 'a@a.com', password: 'x' })
+      .subscribe({ error: (e) => errors.push(e) });
+    const wrong = { error: 'Email o contraseña incorrectos.', status: 401, timestamp: 't' };
+    const blocked = { error: 'Demasiados intentos fallidos. Probá de nuevo en 15 minutos.', status: 429, timestamp: 't' };
+    attempt();
+    http.expectOne(`${environment.apiUrl}/auth/login`).flush(wrong, { status: 401, statusText: 'Unauthorized' });
+    attempt();
+    http.expectOne(`${environment.apiUrl}/auth/login`).flush(blocked, { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '900' } });
+    expect(errors.map(e => e.status)).toEqual([401, 429]);
+    expect(errors.map(e => e.error)).toEqual([wrong, blocked]);
+    expect(service.isLoggedIn()).toBe(false);
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+  });
+
   it('isAdmin is true for ADMIN role', () => {
     localStorage.setItem(SESSION_KEY, JSON.stringify(admin));
     const { service } = setup();

@@ -23,11 +23,14 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LoginAttemptService loginAttempts;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+                       LoginAttemptService loginAttempts) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.loginAttempts = loginAttempts;
     }
 
     public AuthResponse register(RegisterRequest request) {
@@ -55,21 +58,37 @@ public class AuthService {
         }
     }
 
-    public AuthResponse login(LoginRequest request) {
+    /**
+     * @param clientIp remote address of the caller, used only for brute-force protection
+     * @throws org.example.exception.TooManyLoginAttemptsException when the caller exceeded the failed-login
+     *         limits; raised before the database or the password are touched
+     */
+    public AuthResponse login(LoginRequest request, String clientIp) {
         if (request == null) {
             throw new IllegalArgumentException("El cuerpo de la solicitud es obligatorio.");
         }
         String email = UserRules.normalizeEmail(request.email());
         String password = request.password();
-        Optional<User> found = userRepository.findByEmail(email);
-        if (found.isEmpty()) {
-            // Equalize timing: spend one BCrypt comparison so unknown emails are not distinguishable.
-            passwordEncoder.matches(password == null ? "" : password, DUMMY_HASH);
+        // Reserves the attempt: it counts as a failure unless the login succeeds or fails for another reason.
+        LoginAttemptService.Attempt attempt = loginAttempts.begin(clientIp, email);
+        try {
+            Optional<User> found = userRepository.findByEmail(email);
+            if (found.isEmpty()) {
+                // Equalize timing: spend one BCrypt comparison so unknown emails are not distinguishable.
+                passwordEncoder.matches(password == null ? "" : password, DUMMY_HASH);
+            }
+            User user = found
+                    .filter(u -> password != null && passwordEncoder.matches(password, u.getPassword()))
+                    .orElseThrow(() -> new BadCredentialsException("Email o contraseña incorrectos."));
+            AuthResponse response = toResponse(user);
+            loginAttempts.succeeded(attempt);
+            return response;
+        } catch (BadCredentialsException e) {
+            throw e; // wrong credentials (known or unknown email): stays counted
+        } catch (RuntimeException e) {
+            loginAttempts.abandoned(attempt); // not a credentials failure: do not count it
+            throw e;
         }
-        User user = found
-                .filter(u -> password != null && passwordEncoder.matches(password, u.getPassword()))
-                .orElseThrow(() -> new BadCredentialsException("Email o contraseña incorrectos."));
-        return toResponse(user);
     }
 
     private AuthResponse toResponse(User user) {

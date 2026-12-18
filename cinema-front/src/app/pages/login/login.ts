@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../services/auth.service';
-import { ApiError } from '../../models/api-error.model';
+import { extractErrorMessage } from '../../models/api-error.model';
 import { safeReturnUrl } from '../../utils/safe-url';
 
 @Component({
@@ -37,7 +37,8 @@ export class LoginComponent {
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);
         this.expired.set(false);
-        this.error.set((err.error as ApiError | null)?.error ?? 'No se pudo iniciar sesión. Probá de nuevo.');
+        // Shows the server text as is: 401 (wrong credentials) and 429 (too many attempts) carry their own message.
+        this.error.set(extractErrorMessage(err, 'No se pudo iniciar sesión. Probá de nuevo.'));
       }
     });
   }
