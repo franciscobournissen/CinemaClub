@@ -33,6 +33,18 @@ describe('MovieService', () => {
     http.verify();
   });
 
+  it('getImpact GETs /movies/{id}/impact', () => {
+    const { service, http } = setup();
+    let res: unknown;
+    service.getImpact(5).subscribe(r => (res = r));
+    const req = http.expectOne(`${environment.apiUrl}/movies/5/impact`);
+    expect(req.request.method).toBe('GET');
+    const body = { functions: 2, upcomingFunctions: 1, ticketsSold: 3, upcomingTicketsSold: 1 };
+    req.flush(body);
+    expect(res).toEqual(body);
+    http.verify();
+  });
+
   it('deleteMovie DELETEs /movies/{id}', () => {
     const { service, http } = setup();
     service.deleteMovie(5).subscribe();

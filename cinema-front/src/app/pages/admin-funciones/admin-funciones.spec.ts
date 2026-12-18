@@ -18,6 +18,7 @@ function setup(fn: Record<string, unknown> = {}, open = true) {
     getAllFunctions: vi.fn(() => of([later, past, sooner])),
     checkFunction: vi.fn(() => of({ endTime: '2099-12-20T22:35:00', errors: [] })),
     createFunction: vi.fn(() => of(later)),
+    getImpact: vi.fn(() => of({ ticketsSold: 0, started: true })),
     deleteFunction: vi.fn(() => of(later)),
     ...fn
   };
@@ -206,16 +207,15 @@ describe('AdminFuncionesComponent', () => {
     expect(rows(el)).toHaveLength(2);
   });
 
-  it('keeps the row and shows the message on delete 409', () => {
-    const msg = 'No se puede eliminar la función: tiene 3 entradas vendidas.';
-    const err = new HttpErrorResponse({ status: 409, error: { error: msg } });
+  it('keeps the row and shows a generic message when delete fails', () => {
+    const err = new HttpErrorResponse({ status: 500 });
     const { fixture, el, q } = setup({ deleteFunction: vi.fn(() => throwError(() => err)) });
     q<HTMLButtonElement>('.btn-delete').click();
     fixture.detectChanges();
     q<HTMLButtonElement>('.btn-confirm-yes').click();
     fixture.detectChanges();
     expect(rows(el)).toHaveLength(3);
-    expect(el.querySelector('.alert-error')?.textContent).toContain(msg);
+    expect(el.querySelector('.alert-error')?.textContent).toContain('No pudimos eliminar la función.');
   });
 
   it('removes the row with a message on delete 404', () => {

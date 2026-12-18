@@ -71,6 +71,17 @@ describe('FunctionService', () => {
       http.verify();
     });
 
+    it('getImpact sends GET /functions/{id}/impact', () => {
+      const { service, http } = setup();
+      let res: unknown;
+      service.getImpact(9).subscribe(r => (res = r));
+      const req = http.expectOne(`${environment.apiUrl}/functions/9/impact`);
+      expect(req.request.method).toBe('GET');
+      req.flush({ ticketsSold: 2, started: false });
+      expect(res).toEqual({ ticketsSold: 2, started: false });
+      http.verify();
+    });
+
     it('deleteFunction sends DELETE /functions/{id}', () => {
       const { service, http } = setup();
       service.deleteFunction(9).subscribe();

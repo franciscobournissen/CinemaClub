@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { AdminPeliculasComponent } from './admin-peliculas';
 import { MovieService } from '../../services/movie.service';
@@ -12,6 +12,7 @@ function setup(overrides: Record<string, unknown> = {}, open = true) {
   const svc = {
     getMovies: vi.fn(() => of([dune, alien])),
     createMovie: vi.fn(),
+    getImpact: vi.fn(() => of({ functions: 0, upcomingFunctions: 0, ticketsSold: 0, upcomingTicketsSold: 0 })),
     deleteMovie: vi.fn(),
     ...overrides
   };
@@ -137,9 +138,9 @@ describe('AdminPeliculasComponent', () => {
     expect(rows(el)[0]).toContain('Alien');
   });
 
-  it('keeps the row and shows the message on a 409', () => {
-    const msg = 'No se puede eliminar «Dune»: tiene 3 funciones programadas.';
-    const err = new HttpErrorResponse({ status: 409, error: { error: msg } });
+  it('keeps the row and shows a generic message when delete fails', () => {
+    const msg = 'No pudimos eliminar la película. Intentá de nuevo.';
+    const err = new HttpErrorResponse({ status: 500 });
     const { el, fixture } = setup({ deleteMovie: vi.fn(() => throwError(() => err)) });
     (el.querySelector('.btn-delete') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -159,6 +160,118 @@ describe('AdminPeliculasComponent', () => {
     expect(rows(el)).toHaveLength(1);
     expect(el.querySelector('[role=alertdialog]')).toBeNull();
     expect(el.querySelector('.alert-error')?.textContent).toContain('La película ya no existe.');
+  });
+
+  describe('delete impact', () => {
+    const impact = (o: object = {}) => ({ functions: 0, upcomingFunctions: 0, ticketsSold: 0, upcomingTicketsSold: 0, ...o });
+    const openDelete = (overrides: Record<string, unknown> = {}) => {
+      const s = setup(overrides);
+      (s.el.querySelector('.btn-delete') as HTMLButtonElement).click();
+      s.fixture.detectChanges();
+      const modal = () => s.el.querySelector('[role=alertdialog]') as HTMLElement | null;
+      const yes = () => modal()!.querySelector('.btn-confirm-yes') as HTMLButtonElement;
+      return { ...s, modal, yes };
+    };
+    const txt = (e: Element) => e.textContent!.replace(/\s+/g, ' ');
+
+    it('loading: shows the checking text and disables confirm', () => {
+      const pending = new Subject<unknown>();
+      const { modal, yes, svc } = openDelete({ getImpact: vi.fn(() => pending) });
+      expect(svc.getImpact).toHaveBeenCalledWith(1);
+      expect(txt(modal()!)).toContain('Verificando funciones asignadas…');
+      expect(yes().disabled).toBe(true);
+      yes().click();
+      expect(svc.deleteMovie).not.toHaveBeenCalled();
+    });
+
+    it('no functions: plain body, no warning, plain success message', () => {
+      const { modal, yes, fixture, el, svc } = openDelete({ deleteMovie: vi.fn(() => of(dune)) });
+      expect(txt(modal()!)).toContain('Esta acción no se puede deshacer.');
+      expect(modal()!.querySelector('.dialog-warnings')).toBeNull();
+      yes().click();
+      fixture.detectChanges();
+      expect(svc.deleteMovie).toHaveBeenCalledTimes(1);
+      expect(el.querySelector('.alert-success')!.textContent!.trim()).toBe('Película eliminada.');
+    });
+
+    it('functions without tickets: plural, upcoming and question', () => {
+      const { modal } = openDelete({ getImpact: vi.fn(() => of(impact({ functions: 3, upcomingFunctions: 2 }))) });
+      const w = modal()!.querySelector('.dialog-warnings')!;
+      expect(w.getAttribute('role')).toBe('alert');
+      expect(txt(w)).toContain('¡Atención! Esta película tiene 3 funciones asignadas (2 todavía no empezaron).');
+      expect(txt(w)).toContain('Si la eliminás, también se eliminarán esas funciones.');
+      expect(txt(w)).not.toContain('entradas');
+      expect(txt(modal()!)).toContain('¿Desea eliminarla?');
+      expect(modal()!.querySelector('.dialog-title')!.textContent).toContain('¿Eliminar película?');
+    });
+
+    it('one function, none upcoming, one ticket: singular wording', () => {
+      const { modal } = openDelete({ getImpact: vi.fn(() => of(impact({ functions: 1, ticketsSold: 1 }))) });
+      const t = txt(modal()!.querySelector('.dialog-warnings')!);
+      expect(t).toContain('Esta película tiene 1 función asignada.');
+      expect(t).not.toContain('todavía no');
+      expect(t).toContain('Si la eliminás, también se eliminarán esa función y la entrada vendida; los clientes las perderán de «Mis tickets».');
+      expect(t).not.toContain('futuras');
+    });
+
+    it('tickets and upcoming tickets: full cascade warning and message', () => {
+      const { modal, yes, fixture, el, svc } = openDelete({
+        getImpact: vi.fn(() => of(impact({ functions: 2, upcomingFunctions: 1, ticketsSold: 5, upcomingTicketsSold: 2 }))),
+        deleteMovie: vi.fn(() => of(dune))
+      });
+      const t = txt(modal()!.querySelector('.dialog-warnings')!);
+      expect(t).toContain('Esta película tiene 2 funciones asignadas (1 todavía no empezó).');
+      expect(t).toContain('y las 5 entradas vendidas; los clientes las perderán de «Mis tickets».');
+      expect(t).toContain('Hay entradas de funciones futuras (2).');
+      yes().click();
+      fixture.detectChanges();
+      expect(svc.deleteMovie).toHaveBeenCalledTimes(1);
+      expect(modal()).toBeNull();
+      expect(el.querySelector('.alert-success')!.textContent!.trim()).toBe('Película eliminada junto con 2 funciones y 5 entradas vendidas.');
+    });
+
+    it('singular success message', () => {
+      const { yes, fixture, el } = openDelete({
+        getImpact: vi.fn(() => of(impact({ functions: 1, ticketsSold: 1 }))),
+        deleteMovie: vi.fn(() => of(dune))
+      });
+      yes().click();
+      fixture.detectChanges();
+      expect(el.querySelector('.alert-success')!.textContent!.trim()).toBe('Película eliminada junto con 1 función y 1 entrada vendida.');
+    });
+
+    it('Cancelar and Escape call nothing', () => {
+      const { modal, fixture, el, svc } = openDelete({ getImpact: vi.fn(() => of(impact({ functions: 1 }))) });
+      (el.querySelector('.btn-confirm-no') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(modal()).toBeNull();
+      (el.querySelector('.btn-delete') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      el.querySelector('[role=alertdialog]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(modal()).toBeNull();
+      expect(svc.deleteMovie).not.toHaveBeenCalled();
+    });
+
+    it('impact failure shows the fallback and still allows deleting', () => {
+      const { modal, yes, fixture, svc } = openDelete({
+        getImpact: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+        deleteMovie: vi.fn(() => of(dune))
+      });
+      expect(txt(modal()!)).toContain('No pudimos verificar si tiene funciones asignadas.');
+      expect(yes().disabled).toBe(false);
+      yes().click();
+      fixture.detectChanges();
+      expect(svc.deleteMovie).toHaveBeenCalledTimes(1);
+    });
+
+    it('impact 404 closes the modal, removes the row and shows the message', () => {
+      const { modal, el, svc } = openDelete({ getImpact: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))) });
+      expect(modal()).toBeNull();
+      expect(rows(el)).toHaveLength(1);
+      expect(el.querySelector('.alert-error')!.textContent).toContain('La película ya no existe.');
+      expect(svc.deleteMovie).not.toHaveBeenCalled();
+    });
   });
 
   describe('collapsible form', () => {

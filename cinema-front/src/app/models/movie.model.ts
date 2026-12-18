@@ -16,3 +16,11 @@ export interface NewMovie {
     genres: string[];
     classification?: string;
 }
+
+/** Impacto de eliminar una película (funciones y entradas que se borran en cascada). */
+export interface MovieImpact {
+  functions: number;
+  upcomingFunctions: number;
+  ticketsSold: number;
+  upcomingTicketsSold: number;
+}
