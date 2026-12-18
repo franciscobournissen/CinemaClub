@@ -35,6 +35,7 @@
           <p class="seat-editor-title" id="seat-editor-title">Butacas fuera de servicio</p>
           <p class="hint">Tocá una butaca para marcarla como fuera de servicio (por ejemplo, por mantenimiento). Tocala de nuevo para habilitarla.</p>
           <div class="seat-scroll" role="group" aria-labelledby="seat-editor-title">
+            <div class="seat-stage">
             <div class="seat-screen">Pantalla</div>
             <div class="seat-map" [style.--cols]="seatCols().length">
               @for (row of seatRows(); track row) {
@@ -50,6 +51,7 @@
                   >{{ col }}</button>
                 }
               }
+            </div>
             </div>
           </div>
           <div class="seat-legend">
