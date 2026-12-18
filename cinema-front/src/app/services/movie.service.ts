@@ -21,6 +21,10 @@ export class MovieService {
     return this.http.post<Movie>(this.apiUrl, movie);
   }
 
+  updateMovie(id: number, movie: NewMovie): Observable<Movie> {
+    return this.http.put<Movie>(`${this.apiUrl}/${id}`, movie);
+  }
+
   getImpact(id: number): Observable<MovieImpact> {
     return this.http.get<MovieImpact>(`${this.apiUrl}/${id}/impact`);
   }

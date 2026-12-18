@@ -16,8 +16,8 @@
 
   @if (formOpen()) {
   <div class="card" id="movie-form-panel">
-    <h2 class="card-title">Nueva película</h2>
-    <form class="movie-form" (submit)="$event.preventDefault(); create()">
+    <h2 class="card-title">{{ editingId() !== null ? 'Editar película' : 'Nueva película' }}</h2>
+    <form class="movie-form" (submit)="$event.preventDefault(); submit()">
       <div class="field">
         <label for="movie-title">Título</label>
         <input id="movie-title" type="text" maxlength="100" required [value]="title()" (input)="title.set($any($event.target).value)" />
@@ -71,8 +71,8 @@
         <textarea id="movie-desc" rows="3" [value]="description()" (input)="description.set($any($event.target).value)"></textarea>
       </div>
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary" [disabled]="!valid() || saving()">
-          {{ saving() ? 'Guardando…' : 'Crear película' }}
+        <button type="submit" class="btn btn-primary" [disabled]="!valid() || saving() || (editingId() !== null && !changed())">
+          {{ saving() ? 'Guardando…' : (editingId() !== null ? 'Guardar cambios' : 'Crear película') }}
         </button>
         <button type="button" class="btn btn-secondary btn-cancel-form" [disabled]="saving()" (click)="cancelForm()">Cancelar</button>
       </div>
@@ -104,7 +104,8 @@
               <td>{{ m.lengthMin }} min</td>
               <td>{{ m.classification }}</td>
               <td class="actions">
-                <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null" (click)="askDelete(m.id)">Eliminar</button>
+                <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || saving()" (click)="openEdit(m.id)">Editar</button>
+                <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null || saving()" (click)="askDelete(m.id)">Eliminar</button>
               </td>
             </tr>
           } @empty {

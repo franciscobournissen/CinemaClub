@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -615,5 +617,89 @@ class CinemaFunctionServiceTest {
         assertEquals(0, r.ticketsSold());
         assertTrue(r.errors().isEmpty());
         verify(ticketRepository, never()).countByFunctionId(any());
+    }
+
+    // ---- lengthening a movie ----
+
+    private CinemaFunction fn(long id, Movie m, CinemaRoom r, LocalDateTime start) {
+        CinemaFunction f = existing(m, r, start);
+        f.setId(id);
+        return f;
+    }
+
+    private static final java.time.format.DateTimeFormatter DH = java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm");
+    private static final java.time.format.DateTimeFormatter H = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
+
+    @Test
+    void lengtheningWithoutUpcomingFunctionsChecksNothing() {
+        when(functionRepository.findUpcomingByMovieId(1L, now)).thenReturn(List.of());
+        service.assertMovieCanBeLengthened(1L, 500);
+        verify(functionRepository, never()).findOverlapCandidates(any(), any(), any());
+    }
+
+    @Test
+    void lengtheningConflictInSameRoomThrowsNamingFunctionRoomAndOtherMovie() {
+        Movie dune = movie(1, "Dune", 100);
+        Movie alien = movie(2, "Alien", 90);
+        CinemaRoom r = room(1, "Sala 1");
+        CinemaFunction mine = fn(10, dune, r, base);
+        LocalDateTime alienStart = base.plusMinutes(140);
+        CinemaFunction other = fn(11, alien, r, alienStart);
+        when(functionRepository.findUpcomingByMovieId(1L, now)).thenReturn(List.of(mine));
+        when(movieRepository.findMaxLengthMin()).thenReturn(120);
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(mine, other));
+        String msg = assertThrows(IllegalStateException.class, () -> service.assertMovieCanBeLengthened(1L, 130)).getMessage();
+        assertEquals("No se puede alargar la película a 130 min: la función de «Dune» del " + base.format(DH)
+                + " en la sala «Sala 1» chocaría con «Alien» de " + alienStart.format(H) + " a "
+                + alienStart.plusMinutes(90 + 15).format(H) + " (incluye 15 min de limpieza).", msg);
+    }
+
+    @Test
+    void lengtheningWithoutRealOverlapPasses() {
+        Movie dune = movie(1, "Dune", 100);
+        CinemaRoom r = room(1, "Sala 1");
+        CinemaFunction mine = fn(10, dune, r, base);
+        // new end = base+145; other starts exactly then: touching is not overlapping
+        CinemaFunction other = fn(11, movie(2, "Alien", 90), r, base.plusMinutes(145));
+        when(functionRepository.findUpcomingByMovieId(1L, now)).thenReturn(List.of(mine));
+        when(movieRepository.findMaxLengthMin()).thenReturn(120);
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(mine, other));
+        assertDoesNotThrow(() -> service.assertMovieCanBeLengthened(1L, 130));
+    }
+
+    @Test
+    void lengtheningUsesWindowWithMaxOfCatalogAndNewLength() {
+        Movie dune = movie(1, "Dune", 50);
+        CinemaRoom r = room(3, "Sala 3");
+        CinemaFunction mine = fn(10, dune, r, base);
+        when(functionRepository.findUpcomingByMovieId(1L, now)).thenReturn(List.of(mine));
+        when(movieRepository.findMaxLengthMin()).thenReturn(60);
+        when(functionRepository.findOverlapCandidates(any(), any(), any())).thenReturn(List.of(mine));
+        service.assertMovieCanBeLengthened(1L, 130);
+        verify(functionRepository).findOverlapCandidates(3L, base.minusMinutes(130 + 15), base.plusMinutes(130 + 15));
+    }
+
+    @Test
+    void lengtheningUsesNewLengthForTwoFunctionsOfSameMovieInSameRoom() {
+        Movie dune = movie(1, "Dune", 100);
+        CinemaRoom r = room(1, "Sala 1");
+        CinemaFunction f1 = fn(10, dune, r, base);
+        CinemaFunction f2 = fn(11, dune, r, base.plusMinutes(120)); // fine with 100 (ends 115), not with 130 (ends 145)
+        when(functionRepository.findUpcomingByMovieId(1L, now)).thenReturn(List.of(f1, f2));
+        when(movieRepository.findMaxLengthMin()).thenReturn(100);
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(f1, f2));
+        String msg = assertThrows(IllegalStateException.class, () -> service.assertMovieCanBeLengthened(1L, 130)).getMessage();
+        assertTrue(msg.contains("la función de «Dune» del " + base.format(DH)), msg);
+        assertTrue(msg.contains("chocaría con «Dune»"), msg);
+    }
+
+    @Test
+    void lengtheningIgnoresTheFunctionItself() {
+        CinemaRoom r = room(1, "Sala 1");
+        CinemaFunction mine = fn(10, movie(1, "Dune", 100), r, base);
+        when(functionRepository.findUpcomingByMovieId(1L, now)).thenReturn(List.of(mine));
+        when(movieRepository.findMaxLengthMin()).thenReturn(100);
+        when(functionRepository.findOverlapCandidates(eq(1L), any(), any())).thenReturn(List.of(mine));
+        assertDoesNotThrow(() -> service.assertMovieCanBeLengthened(1L, 300));
     }
 }

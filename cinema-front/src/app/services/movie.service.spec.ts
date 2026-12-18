@@ -33,6 +33,19 @@ describe('MovieService', () => {
     http.verify();
   });
 
+  it('updateMovie PUTs the payload to /movies/{id}', () => {
+    const { service, http } = setup();
+    let result: unknown;
+    const payload = { title: 'Dune', genres: ['Aventura'], lengthMin: 156, classification: '+13', description: 'Arena' };
+    service.updateMovie(7, payload).subscribe(r => (result = r));
+    const req = http.expectOne(`${environment.apiUrl}/movies/7`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(payload);
+    req.flush({ id: 7, ...payload });
+    expect(result).toEqual({ id: 7, ...payload });
+    http.verify();
+  });
+
   it('getImpact GETs /movies/{id}/impact', () => {
     const { service, http } = setup();
     let res: unknown;

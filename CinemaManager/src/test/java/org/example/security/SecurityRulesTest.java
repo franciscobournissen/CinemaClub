@@ -366,6 +366,35 @@ class SecurityRulesTest {
                 .andExpect(status().isNotFound()).andExpect(content().string(""));
     }
 
+
+    @Test
+    void updateMovie_adminOnlyWith200And404AndPassesActor() throws Exception {
+        String body = "{\"title\":\"X\",\"lengthMin\":100,\"genres\":[\"Drama\"]}";
+        String admin = bearer(1, Role.ADMIN);
+        mvc.perform(put("/api/movies/1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/movies/1").header("Authorization", bearer(2, Role.CLIENT))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        org.mockito.Mockito.verify(movieService, org.mockito.Mockito.never()).updateMovie(any(), any(), any());
+        when(movieService.updateMovie(eq(2L), any(), eq(1L))).thenReturn(Optional.of(new Movie("X", 100, "d", "ATP")));
+        mvc.perform(put("/api/movies/2").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("X"));
+        org.mockito.Mockito.verify(movieService).updateMovie(eq(2L), any(), eq(1L));
+        when(movieService.updateMovie(eq(3L), any(), eq(1L))).thenReturn(Optional.empty());
+        mvc.perform(put("/api/movies/3").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound()).andExpect(content().string(""));
+        when(movieService.updateMovie(eq(4L), any(), eq(1L))).thenThrow(new IllegalArgumentException("El título es obligatorio."));
+        mvc.perform(put("/api/movies/4").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("El título es obligatorio."));
+        when(movieService.updateMovie(eq(5L), any(), eq(1L))).thenThrow(new IllegalStateException("choque"));
+        mvc.perform(put("/api/movies/5").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("choque"));
+    }
+
     @Test
     void deleteFunction_adminOnlyWith200And404AndPassesActor() throws Exception {
         String admin = bearer(1, Role.ADMIN);

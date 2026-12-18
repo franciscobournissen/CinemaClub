@@ -31,9 +31,12 @@ public class MovieService {
     private final CinemaFunctionRepository functionRepository;
     private final TicketRepository ticketRepository;
     private final Clock clock;
+    private final CinemaFunctionService functionService;
 
     public MovieService(MovieRepository repository, CinemaFunctionRepository functionRepository,
-                        TicketRepository ticketRepository, Clock clock) {
+                        TicketRepository ticketRepository, Clock clock,
+                        CinemaFunctionService functionService) {
+        this.functionService = functionService;
         this.repository = repository;
         this.functionRepository = functionRepository;
         this.ticketRepository = ticketRepository;
@@ -50,7 +53,47 @@ public class MovieService {
 
     private static final List<String> CLASSIFICATIONS = List.of("ATP", "+13", "+16", "+18");
 
+    /** Normalized values shared by create and update. */
+    private record ValidatedMovie(String title, List<String> genres, String classification) {}
+
     public Movie createMovie(Movie movie) {
+        ValidatedMovie v = validateAndNormalize(movie);
+        movie.setTitle(v.title());
+        movie.setGenres(v.genres());
+        movie.setClassification(v.classification());
+        return repository.save(movie);
+    }
+
+    /**
+     * Replaces title, description, length, genres and classification (same id) with the same rules as create.
+     * A longer duration is first checked against room overlaps of the upcoming functions (409 on conflict).
+     * Nothing is touched or saved when validation fails. Empty when the movie does not exist.
+     */
+    @Transactional
+    public Optional<Movie> updateMovie(Long id, Movie input, Long actorId) {
+        Optional<Movie> found = repository.findById(id);
+        if (found.isEmpty()) {
+            return found;
+        }
+        Movie movie = found.get();
+        ValidatedMovie v = validateAndNormalize(input);
+        String oldTitle = movie.getTitle();
+        int oldLength = movie.getLengthMin();
+        if (input.getLengthMin() > oldLength) {
+            functionService.assertMovieCanBeLengthened(id, input.getLengthMin());
+        }
+        movie.setTitle(v.title());
+        movie.setDescription(input.getDescription());
+        movie.setLengthMin(input.getLengthMin());
+        movie.setGenres(new ArrayList<>(v.genres()));
+        movie.setClassification(v.classification());
+        Movie saved = repository.save(movie);
+        log.info("Admin {} editó la película {}: «{}» -> «{}», {} -> {} min",
+                actorId, id, oldTitle, saved.getTitle(), oldLength, saved.getLengthMin());
+        return Optional.of(saved);
+    }
+
+    private static ValidatedMovie validateAndNormalize(Movie movie) {
         if (movie == null) {
             throw new IllegalArgumentException("El cuerpo de la solicitud es obligatorio.");
         }
@@ -73,15 +116,12 @@ public class MovieService {
             throw new IllegalArgumentException("Clasificación inválida. Valores permitidos: ATP, +13, +16, +18.");
         }
 
-        movie.setTitle(title);
-        movie.setGenres(genres);
         if (genres.stream().anyMatch("Terror"::equalsIgnoreCase)) {
-            movie.setClassification("+18");
-        } else {
-            movie.setClassification(classification.isEmpty() ? "ATP" : classification);
+            classification = "+18";
+        } else if (classification.isEmpty()) {
+            classification = "ATP";
         }
-
-        return repository.save(movie);
+        return new ValidatedMovie(title, genres, classification);
     }
 
     private static List<String> normalizeGenres(Movie movie) {
