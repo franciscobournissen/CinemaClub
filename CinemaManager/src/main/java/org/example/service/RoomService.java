@@ -125,7 +125,7 @@ public class RoomService {
             int tickets = ticketRepository.deleteByRoomId(id);
             int functions = functionRepository.deleteByRoomId(id);
             roomRepository.deleteById(id);
-            log.info("Admin {} eliminó la sala {} («{}»): se eliminaron {} funciones y {} entradas vendidas",
+            AuditLog.info(log, "Admin {} eliminó la sala {} («{}»): se eliminaron {} funciones y {} entradas vendidas",
                     actorId, id, room.get().getName(), functions, tickets);
         }
         return room;
