@@ -50,6 +50,7 @@ class SecurityRulesTest {
     @MockBean MovieService movieService;
     @MockBean CinemaFunctionService functionService;
     @MockBean TicketService ticketService;
+    @MockBean TicketPurchaseService ticketPurchaseService;
     @MockBean org.example.repository.CinemaRoomRepository roomRepository;
     @MockBean RoomService roomService;
 
