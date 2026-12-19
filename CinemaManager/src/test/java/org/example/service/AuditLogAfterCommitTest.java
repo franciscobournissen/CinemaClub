@@ -5,7 +5,10 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import org.example.model.CinemaFunction;
 import org.example.model.CinemaRoom;
+import org.example.dto.UserUpdateRequest;
 import org.example.model.Movie;
+import org.example.model.User;
+import org.example.repository.UserRepository;
 import org.example.repository.CinemaFunctionRepository;
 import org.example.repository.CinemaRoomRepository;
 import org.example.repository.MovieRepository;
@@ -42,6 +45,7 @@ class AuditLogAfterCommitTest {
     @Mock TicketRepository ticketRepository;
     @Mock MovieRepository movieRepository;
     @Mock CinemaFunctionService functionServiceMock;
+    @Mock UserRepository userRepository;
 
     final Clock clock = Clock.fixed(LocalDateTime.of(2030, 5, 1, 20, 0).atZone(ZoneId.systemDefault()).toInstant(),
             ZoneId.systemDefault());
@@ -137,6 +141,19 @@ class AuditLogAfterCommitTest {
         input.setGenres(new ArrayList<>(List.of("Drama")));
         assertDeferredThenCommitted(appender, () -> service.updateMovie(1L, input, 7L),
                 "Admin 7 editó la película 1: «Dune» -> «Dune 2», 120 -> 100 min");
+    }
+
+    @Test
+    void updateUser() {
+        var appender = capture(UserService.class);
+        var service = new UserService(userRepository, new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder());
+        User u = new User("Nombre Viejo", "a@a.com", "hash");
+        u.setId(5L);
+        when(userRepository.findById(5L)).thenReturn(Optional.of(u));
+        when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
+        assertDeferredThenCommitted(appender,
+                () -> service.update(5L, new UserUpdateRequest("Nombre Nuevo", "a@a.com", null, null), 7L),
+                "Admin 7 editó el usuario 5: campos cambiados [name]");
     }
 
     @Test
