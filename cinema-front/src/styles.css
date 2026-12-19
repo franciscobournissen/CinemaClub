@@ -1,5 +1,12 @@
 /* Sistema de diseño — Cine Astral (cinema-front) */
 
+/*
+ * Breakpoints: mobile-first, always `min-width` (base styles = phone).
+ * 480px (large phone) / 768px (tablet, desktop shell) / 1024px (wide desktop).
+ * CSS custom properties cannot be used in media queries, so the values are repeated literally.
+ * Only 768px is used so far (client shell).
+ */
+
 /* Tipografías autoalojadas (variables, subconjunto latino) */
 @font-face {
   font-family: 'Fraunces';
@@ -227,6 +234,12 @@ h1, .page-title, .dashboard-title, .auth-brand {
   justify-content: center;
 }
 
+/* Touch devices only: comfortable tap target; mouse sizing is unchanged */
+@media (pointer: coarse) {
+  .btn {
+    min-height: 44px;
+  }
+}
 
 .btn-primary {
   background-color: var(--color-accent);
