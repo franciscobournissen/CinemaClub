@@ -314,7 +314,7 @@ public class CinemaFunctionService {
             CinemaFunction f = function.get();
             int tickets = ticketRepository.deleteByFunctionId(id);
             functionRepository.deleteById(id);
-            log.info("Admin {} eliminó la función {} («{}»): se eliminaron {} entradas vendidas",
+            AuditLog.info(log, "Admin {} eliminó la función {} («{}»): se eliminaron {} entradas vendidas",
                     actorId, id, f.getMovie().getTitle(), tickets);
         }
         return function;

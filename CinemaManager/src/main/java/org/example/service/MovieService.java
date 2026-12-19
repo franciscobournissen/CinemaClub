@@ -88,7 +88,7 @@ public class MovieService {
         movie.setGenres(new ArrayList<>(v.genres()));
         movie.setClassification(v.classification());
         Movie saved = repository.save(movie);
-        log.info("Admin {} editó la película {}: «{}» -> «{}», {} -> {} min",
+        AuditLog.info(log, "Admin {} editó la película {}: «{}» -> «{}», {} -> {} min",
                 actorId, id, oldTitle, saved.getTitle(), oldLength, saved.getLengthMin());
         return Optional.of(saved);
     }
@@ -176,7 +176,7 @@ public class MovieService {
             int tickets = ticketRepository.deleteByMovieId(id);
             int functions = functionRepository.deleteByMovieId(id);
             repository.deleteById(id);
-            log.info("Admin {} eliminó la película {} («{}»): se eliminaron {} funciones y {} entradas vendidas",
+            AuditLog.info(log, "Admin {} eliminó la película {} («{}»): se eliminaron {} funciones y {} entradas vendidas",
                     actorId, id, movieToDelete.get().getTitle(), functions, tickets);
         }
         return movieToDelete;
