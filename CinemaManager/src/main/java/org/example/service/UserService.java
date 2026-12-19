@@ -128,7 +128,7 @@ public class UserService {
         } catch (DataIntegrityViolationException e) {
             throw new IllegalStateException(UserRules.DUPLICATE_EMAIL);
         }
-        log.info("Admin {} editó el usuario {}: campos cambiados {}", actorId, saved.getId(), changed);
+        AuditLog.info(log, "Admin {} editó el usuario {}: campos cambiados {}", actorId, saved.getId(), changed);
         return Optional.of(saved);
     }
 }
