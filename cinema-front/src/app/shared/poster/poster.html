@@ -1,4 +1,4 @@
-<div class="poster" [class.poster-sm]="size() === 'sm'" [class.poster-md]="size() === 'md'" [class.poster-lg]="size() === 'lg'">
+<div class="poster" [class.poster-sm]="size() === 'sm'" [class.poster-md]="size() === 'md'" [class.poster-lg]="size() === 'lg'" [class.poster-xl]="size() === 'xl'">
   @if (showImage()) {
     <img [src]="url()" [alt]="'Poster de ' + title()" loading="lazy" decoding="async" referrerpolicy="no-referrer" (error)="onError()" />
   } @else {

@@ -1,6 +1,6 @@
 import { Component, computed, input, signal } from '@angular/core';
 
-export type PosterSize = 'sm' | 'md' | 'lg';
+export type PosterSize = 'sm' | 'md' | 'lg' | 'xl';
 
 let nextId = 0;
 

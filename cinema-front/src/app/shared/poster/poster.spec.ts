@@ -66,5 +66,8 @@ describe('PosterComponent', () => {
     expect(box.classList.contains('poster-md')).toBe(false);
     set('size', 'lg');
     expect(box.classList.contains('poster-lg')).toBe(true);
+    set('size', 'xl');
+    expect(box.classList.contains('poster-xl')).toBe(true);
+    expect(box.classList.contains('poster-lg')).toBe(false);
   });
 });

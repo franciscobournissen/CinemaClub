@@ -29,6 +29,7 @@ export const routes: Routes = [
     loadComponent: () => import('./layouts/client-layout/client-layout').then(m => m.ClientLayoutComponent),
     children: [
       { path: '', pathMatch: 'full', loadComponent: () => import('./pages/cartelera/cartelera').then(m => m.CarteleraComponent) },
+      { path: 'peliculas/:id', loadComponent: () => import('./pages/pelicula/pelicula').then(m => m.PeliculaComponent) },
       { path: 'creditos', loadComponent: () => import('./pages/creditos/creditos').then(m => m.CreditosComponent) },
       {
         path: 'tickets',

@@ -20,6 +20,17 @@ describe('MovieService', () => {
     http.verify();
   });
 
+  it('getMovie GETs /movies/{id}', () => {
+    const { service, http } = setup();
+    let res: unknown;
+    service.getMovie(4).subscribe(r => (res = r));
+    const req = http.expectOne(`${environment.apiUrl}/movies/4`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ id: 4, title: 'Dune' });
+    expect(res).toEqual({ id: 4, title: 'Dune' });
+    http.verify();
+  });
+
   it('createMovie POSTs the payload to /movies', () => {
     const { service, http } = setup();
     let result: unknown;
