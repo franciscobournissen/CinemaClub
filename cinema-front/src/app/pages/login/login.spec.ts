@@ -131,3 +131,16 @@ describe('LoginComponent DOM', () => {
     expect(el.querySelector('.alert-error')!.textContent).toContain('Credenciales inválidas');
   });
 });
+
+describe('auth card brand logo', () => {
+  it('renders the decorative 56x56 logo-mark inside the «Cine Astral» heading', () => {
+    const { el } = setup();
+    const h1 = el.querySelector('h1.auth-brand')!;
+    const img = h1.querySelector('img')!;
+    expect(img.getAttribute('src')).toBe('/logo-mark.png');
+    expect(img.getAttribute('alt')).toBe('');
+    expect(img.getAttribute('width')).toBe('56');
+    expect(img.getAttribute('height')).toBe('56');
+    expect(h1.textContent!.trim()).toBe('Cine Astral');
+  });
+});

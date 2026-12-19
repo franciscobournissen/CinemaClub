@@ -27,13 +27,12 @@
 
 .movie-title {
   margin: 0 0 var(--space-xs);
-  font-size: 1.05rem;
   color: var(--color-text);
 }
 
 .movie-meta {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
@@ -76,7 +75,7 @@
 
 .function-room, .function-price {
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
 .function-price {

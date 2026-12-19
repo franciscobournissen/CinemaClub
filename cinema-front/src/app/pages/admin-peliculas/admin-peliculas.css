@@ -35,7 +35,6 @@
   padding: var(--space-sm) var(--space-md);
   color: var(--color-text);
   border-bottom: 2px solid var(--color-border);
-  font-size: 0.85rem;
 }
 
 .movies-table td {

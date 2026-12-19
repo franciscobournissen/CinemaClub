@@ -40,3 +40,15 @@ describe('AdminLayoutComponent', () => {
     expect(el.textContent).toContain('Francisco');
   });
 });
+
+describe('AdminLayoutComponent brand logo', () => {
+  it('renders the decorative logo-mark next to the «Cine Astral» wordmark', () => {
+    const brand = render().querySelector('.brand')!;
+    const img = brand.querySelector('img')!;
+    expect(img.getAttribute('src')).toBe('/logo-mark.png');
+    expect(img.getAttribute('alt')).toBe('');
+    expect(img.getAttribute('width')).toBe('36');
+    expect(img.getAttribute('height')).toBe('36');
+    expect(brand.textContent).toContain('Cine Astral');
+  });
+});
