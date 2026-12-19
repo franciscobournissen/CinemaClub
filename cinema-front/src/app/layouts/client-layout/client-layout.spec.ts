@@ -53,4 +53,11 @@ describe('ClientLayoutComponent', () => {
     const hrefs = Array.from(el.querySelectorAll('a.topnav-link')).map(a => a.getAttribute('href'));
     expect(hrefs).toEqual(expect.arrayContaining(['/', '/tickets', '/mis-tickets']));
   });
+
+  it.each([null, 'ADMIN'] as const)('shows a footer link to /creditos (%s)', role => {
+    const el = render(role);
+    const link = el.querySelector('footer a')!;
+    expect(link.textContent!.trim()).toBe('Créditos');
+    expect(link.getAttribute('href')).toBe('/creditos');
+  });
 });

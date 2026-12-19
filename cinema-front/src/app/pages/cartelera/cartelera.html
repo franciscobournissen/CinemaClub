@@ -5,14 +5,17 @@
   <div class="movie-grid">
     @for (movie of movies(); track movie.id) {
       <article class="movie-card" [class.selected]="selectedMovieId() === movie.id">
-        <div class="movie-card-body">
-          <h2 class="movie-title">{{ movie.title }}</h2>
-          <p class="movie-meta">
-            @if (genresText(movie)) {
-              {{ genresText(movie) }} ·
-            }
-            {{ movie.lengthMin }} min · {{ movie.classification }}
-          </p>
+        <div class="movie-card-main">
+          <app-poster [url]="movie.posterUrl" [title]="movie.title" size="md" />
+          <div class="movie-card-body">
+            <h2 class="movie-title">{{ movie.title }}</h2>
+            <p class="movie-meta">
+              @if (genresText(movie)) {
+                {{ genresText(movie) }} ·
+              }
+              {{ movie.lengthMin }} min · {{ movie.classification }}
+            </p>
+          </div>
         </div>
         <button class="btn btn-primary" (click)="loadFunctionsForMovie(movie)">
           Ver funciones
@@ -25,7 +28,10 @@
 
   @if (selectedMovieTitle() !== null) {
     <div class="functions-panel">
-      <h2 class="functions-title">🎟️ Funciones — {{ selectedMovieTitle() }}</h2>
+      <div class="functions-head">
+        <app-poster [url]="selectedMoviePoster()" [title]="selectedMovieTitle() ?? ''" size="lg" />
+        <h2 class="functions-title">🎟️ Funciones — {{ selectedMovieTitle() }}</h2>
+      </div>
 
       @if (loadingFunctions()) {
         <p class="empty-state">Buscando funciones…</p>

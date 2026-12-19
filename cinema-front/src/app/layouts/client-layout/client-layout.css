@@ -102,3 +102,13 @@
   width: 18px;
   height: 18px;
 }
+
+.footer {
+  padding: var(--space-md) var(--space-lg);
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.footer-link {
+  color: var(--color-text-muted);
+}

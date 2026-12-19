@@ -1,0 +1,20 @@
+<div class="poster" [class.poster-sm]="size() === 'sm'" [class.poster-md]="size() === 'md'" [class.poster-lg]="size() === 'lg'">
+  @if (showImage()) {
+    <img [src]="url()" [alt]="'Poster de ' + title()" loading="lazy" decoding="async" referrerpolicy="no-referrer" (error)="onError()" />
+  } @else {
+    <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" role="img" [attr.aria-label]="'Sin poster disponible para ' + title()">
+      <defs>
+        <linearGradient [attr.id]="gradientId" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#E0F7FA" />
+          <stop offset="1" stop-color="#80D2FF" />
+        </linearGradient>
+      </defs>
+      <rect width="200" height="300" [attr.fill]="'url(#' + gradientId + ')'" />
+      <g fill="#005B7F" opacity="0.55">
+        <path fill-rule="evenodd" d="M100 78a52 52 0 1 0 0.01 0zM100 98a7 7 0 1 1-0.01 0zM100 107a7 7 0 1 0 0 0zM73 113a7 7 0 1 1-0.01 0zM127 113a7 7 0 1 1-0.01 0zM82 144a7 7 0 1 1-0.01 0zM118 144a7 7 0 1 1-0.01 0zM100 124a8 8 0 1 1-0.01 0z" />
+        <rect x="52" y="178" width="96" height="10" rx="3" />
+        <path d="M52 196h96v38a8 8 0 0 1-8 8H60a8 8 0 0 1-8-8z" />
+      </g>
+    </svg>
+  }
+</div>

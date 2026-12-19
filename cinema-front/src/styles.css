@@ -233,6 +233,8 @@ a {
 /* Barra con el botón que abre el formulario de alta (admin) */
 .page-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
   justify-content: flex-end;
   margin-bottom: var(--space-md);
 }
@@ -247,5 +249,13 @@ a {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+/* Small poster/thumbnail next to a label */
+.media-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
   margin-top: var(--space-md);
 }

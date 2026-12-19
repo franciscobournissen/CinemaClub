@@ -9,11 +9,12 @@ import { CinemaFunction } from '../../models/cinema-function.model';
 import { NOW, isUpcoming } from '../../utils/function-time';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 import { PricePipe } from '../../pipes/price.pipe';
+import { PosterComponent } from '../../shared/poster/poster';
 
 @Component({
   selector: 'app-cartelera',
   standalone: true,
-  imports: [DatePipe, RouterLink, RoomLabelPipe, PricePipe],
+  imports: [DatePipe, RouterLink, RoomLabelPipe, PricePipe, PosterComponent],
   templateUrl: './cartelera.html',
   styleUrls: ['./cartelera.css']
 })
@@ -23,6 +24,7 @@ export class CarteleraComponent implements OnInit {
   movies = signal<Movie[]>([]);
   selectedMovieId = signal<number | null>(null);
   selectedMovieTitle = signal<string | null>(null);
+  selectedMoviePoster = signal<string | null>(null);
   movieFunctions = signal<CinemaFunction[]>([]);
   loadingFunctions = signal(false);
 
@@ -40,6 +42,7 @@ export class CarteleraComponent implements OnInit {
   loadFunctionsForMovie(movie: Movie) {
     this.selectedMovieId.set(movie.id);
     this.selectedMovieTitle.set(movie.title);
+    this.selectedMoviePoster.set(movie.posterUrl ?? null);
     this.loadingFunctions.set(true);
 
     this.functionService.getAllFunctions().subscribe({

@@ -1,7 +1,9 @@
 package org.example.controller;
 
 import org.example.model.Movie;
+import org.example.dto.PosterBackfillResultDTO;
 import org.example.service.MovieService;
+import org.example.service.MoviePosterService;
 import org.example.dto.MovieImpactDTO;
 import org.example.security.AuthUser;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +19,11 @@ public class MovieController {
 
     private final MovieService service;
 
-    public MovieController(MovieService service) {
+    private final MoviePosterService posterService;
+
+    public MovieController(MovieService service, MoviePosterService posterService) {
         this.service = service;
+        this.posterService = posterService;
     }
 
     @GetMapping
@@ -38,15 +43,30 @@ public class MovieController {
 
     @PostMapping
     public ResponseEntity<?> createMovie(@RequestBody Movie newMovie) {
-        return ResponseEntity.ok(service.createMovie(newMovie));
+        return ResponseEntity.ok(posterService.assignPoster(service.createMovie(newMovie), null));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<Movie> updateMovie(@PathVariable Long id, @RequestBody Movie movie,
                                              @AuthenticationPrincipal AuthUser authUser) {
+        String previousTitle = service.getMovieById(id).map(Movie::getTitle).orElse(null);
         return service.updateMovie(id, movie, authUser == null ? null : authUser.id())
+                .map(updated -> posterService.assignPoster(updated, previousTitle))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /** Admin: forces a new poster lookup for one movie (poster may stay null). */
+    @PostMapping("/{id}/poster/refresh")
+    public ResponseEntity<Movie> refreshPoster(@PathVariable Long id) {
+        return posterService.refresh(id).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /** Admin: looks up posters for movies that have none (bounded per call). */
+    @PostMapping("/posters/backfill")
+    public ResponseEntity<PosterBackfillResultDTO> backfillPosters() {
+        return ResponseEntity.ok(posterService.backfill());
     }
 
     @GetMapping("/{id}/impact")

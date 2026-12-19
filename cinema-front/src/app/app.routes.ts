@@ -29,6 +29,7 @@ export const routes: Routes = [
     loadComponent: () => import('./layouts/client-layout/client-layout').then(m => m.ClientLayoutComponent),
     children: [
       { path: '', pathMatch: 'full', loadComponent: () => import('./pages/cartelera/cartelera').then(m => m.CarteleraComponent) },
+      { path: 'creditos', loadComponent: () => import('./pages/creditos/creditos').then(m => m.CreditosComponent) },
       {
         path: 'tickets',
         canActivate: [authGuard],

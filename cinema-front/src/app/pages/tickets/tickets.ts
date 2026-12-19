@@ -15,6 +15,7 @@ import { isSeatDisabled } from '../../utils/room-capacity';
 import { NOW, isUpcoming } from '../../utils/function-time';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 import { PricePipe } from '../../pipes/price.pipe';
+import { PosterComponent } from '../../shared/poster/poster';
 
 interface Seat {
   row: number;
@@ -24,7 +25,7 @@ interface Seat {
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [DatePipe, RoomLabelPipe, PricePipe, RouterLink],
+  imports: [DatePipe, RoomLabelPipe, PricePipe, RouterLink, PosterComponent],
   templateUrl: './tickets.html',
   styleUrls: ['./tickets.css']
 })
