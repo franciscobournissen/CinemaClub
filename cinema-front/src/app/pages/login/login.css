@@ -17,7 +17,7 @@
 .auth-brand {
   margin: 0;
   text-align: center;
-  color: var(--color-primary-dark);
+  color: var(--color-accent);
 }
 
 .auth-alt {
@@ -27,6 +27,6 @@
 }
 
 .auth-alt a {
-  color: var(--color-primary-dark);
+  color: var(--color-accent);
   font-weight: 600;
 }

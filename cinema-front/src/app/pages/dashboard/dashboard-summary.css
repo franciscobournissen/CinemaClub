@@ -15,13 +15,13 @@
   gap: var(--space-xs);
   padding: var(--space-md);
   border-radius: var(--radius-sm);
-  background-color: var(--color-surface-tint);
+  background-color: var(--color-surface-raised);
 }
 
 .kpi-value {
   font-size: 1.6rem;
   font-weight: 700;
-  color: var(--color-primary-dark);
+  color: var(--color-text);
 }
 
 .kpi-label {

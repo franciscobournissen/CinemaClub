@@ -18,7 +18,7 @@
 
 .seat-panel-title {
   margin: 0 0 var(--space-md);
-  color: var(--color-primary-dark);
+  color: var(--color-text);
   font-size: 1.05rem;
 }
 
@@ -40,8 +40,8 @@
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.3em;
-  color: var(--color-white);
-  background-color: var(--color-primary-dark);
+  color: var(--color-text);
+  background-color: var(--color-surface-raised);
   border-radius: 0 0 var(--radius-md) var(--radius-md);
 }
 
@@ -63,10 +63,10 @@
 .seat {
   width: 30px;
   height: 30px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  background-color: var(--color-surface-tint);
-  color: var(--color-primary-dark);
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
@@ -74,28 +74,28 @@
 }
 
 .seat:hover:not(:disabled) {
-  border-color: var(--color-primary);
+  border-color: var(--color-accent);
 }
 
 .seat-selected {
-  background-color: var(--color-primary);
-  color: var(--color-white);
-  border-color: var(--color-primary-dark);
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  border-color: var(--color-accent);
   font-weight: 700;
 }
 
 .seat-taken {
-  background-color: var(--color-border);
+  background-color: var(--color-bg);
+  border-color: var(--color-border);
   color: var(--color-text-muted);
   cursor: not-allowed;
   text-decoration: line-through;
 }
 
 .seat-off {
-  background: repeating-linear-gradient(45deg, var(--color-border), var(--color-border) 3px, var(--color-white) 3px, var(--color-white) 6px);
+  background: repeating-linear-gradient(45deg, var(--color-border), var(--color-border) 3px, var(--color-bg) 3px, var(--color-bg) 6px);
   color: var(--color-text-muted);
   cursor: not-allowed;
-  opacity: 0.7;
 }
 
 .seat-legend {
@@ -112,23 +112,24 @@
   width: 12px;
   height: 12px;
   border-radius: 3px;
-  background-color: var(--color-surface-tint);
-  border: 1px solid var(--color-border);
+  background-color: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
   vertical-align: middle;
   margin-right: var(--space-xs);
 }
 
 .seat-swatch-selected {
-  background-color: var(--color-primary);
-  border-color: var(--color-primary-dark);
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .seat-swatch-taken {
-  background-color: var(--color-border);
+  background-color: var(--color-bg);
+  border-color: var(--color-border);
 }
 
 .seat-swatch-off {
-  background: repeating-linear-gradient(45deg, var(--color-border), var(--color-border) 2px, var(--color-white) 2px, var(--color-white) 4px);
+  background: repeating-linear-gradient(45deg, var(--color-border), var(--color-border) 2px, var(--color-bg) 2px, var(--color-bg) 4px);
 }
 
 .buy-btn {
@@ -159,8 +160,8 @@
   gap: var(--space-xs);
   padding: 2px var(--space-sm);
   border-radius: 999px;
-  background-color: var(--color-primary-light);
-  color: var(--color-primary-dark);
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
   font-size: 0.85rem;
   font-weight: 600;
 }
@@ -181,7 +182,7 @@
 }
 
 .btn-link {
-  color: var(--color-primary-dark);
+  color: var(--color-accent);
   text-decoration: underline;
   padding: 0;
   margin-bottom: var(--space-xs);

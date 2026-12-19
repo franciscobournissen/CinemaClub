@@ -9,7 +9,7 @@
   aspect-ratio: 2 / 3;
   border-radius: var(--radius-sm);
   overflow: hidden;
-  background-color: var(--color-border);
+  background-color: var(--color-surface-raised);
   box-shadow: var(--shadow-card);
 }
 

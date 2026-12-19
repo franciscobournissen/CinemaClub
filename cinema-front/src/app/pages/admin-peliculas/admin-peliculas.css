@@ -17,7 +17,6 @@
   width: 100%;
   font: inherit;
   padding: var(--space-sm);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
 }
 
@@ -34,7 +33,7 @@
 .movies-table th {
   text-align: left;
   padding: var(--space-sm) var(--space-md);
-  color: var(--color-primary-dark);
+  color: var(--color-text);
   border-bottom: 2px solid var(--color-border);
   font-size: 0.85rem;
 }
@@ -78,7 +77,7 @@
   padding: 2px var(--space-sm);
   border: 1px solid var(--color-border);
   border-radius: 999px;
-  color: var(--color-primary-dark);
+  color: var(--color-text);
 }
 
 .chip-remove {
