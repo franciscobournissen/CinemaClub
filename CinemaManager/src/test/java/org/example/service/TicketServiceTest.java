@@ -100,6 +100,26 @@ class TicketServiceTest {
     }
 
     @Test
+    void raceWithDeletedFunctionIsNotReportedAsOccupiedSeat() {
+        // The function is deleted between the checks and the insert: the FK violation must not read "seat taken".
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(functionRepository.findById(2L))
+                .thenReturn(Optional.of(function), Optional.of(function), Optional.empty());
+        when(ticketRepository.saveAndFlush(any(Ticket.class))).thenThrow(new DataIntegrityViolationException("fk"));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> service.buyTicket(1L, 2L, 3, 4));
+        assertEquals("Función no encontrada", ex.getMessage());
+    }
+
+    @Test
+    void raceWithDeletedUserIsNotReportedAsOccupiedSeat() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user), Optional.empty());
+        when(functionRepository.findById(2L)).thenReturn(Optional.of(function));
+        when(ticketRepository.saveAndFlush(any(Ticket.class))).thenThrow(new DataIntegrityViolationException("fk"));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> service.buyTicket(1L, 2L, 3, 4));
+        assertEquals("Usuario no encontrado", ex.getMessage());
+    }
+
+    @Test
     void unknownUserAndFunctionKeepMessages() {
         when(userRepository.findById(1L)).thenReturn(Optional.empty());
         assertEquals("Usuario no encontrado",

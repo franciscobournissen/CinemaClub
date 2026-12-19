@@ -82,6 +82,15 @@ public class TicketService {
             // Se registra la causa real por si fuera otra violación de integridad distinta.
             log.warn("Violación de integridad al vender asiento (función {}, fila {}, col {}): {}",
                     functionId, row, col, e.getMostSpecificCause().getMessage());
+            // The same exception also covers a foreign-key violation when the function (or the user) was deleted
+            // after the checks above; reporting that as "seat taken" would mislead the client. This method is not
+            // transactional, so these re-reads run on their own and see the committed state.
+            if (functionRepository.findById(functionId).isEmpty()) {
+                throw new IllegalArgumentException("Función no encontrada");
+            }
+            if (userRepository.findById(userId).isEmpty()) {
+                throw new IllegalArgumentException("Usuario no encontrado");
+            }
             throw new IllegalStateException(occupiedMsg);
         }
     }
