@@ -201,10 +201,17 @@ export class UsuariosComponent implements OnInit {
     };
     if (this.role() !== current.role) body.role = this.role();
     if (this.password() !== '' && this.passwordValid()) body.newPassword = this.password();
+    const changesOwnPassword = this.isOwnAccount() && body.newPassword !== undefined;
     this.saving.set(true);
     this.formError.set(null);
     this.userService.updateUser(current.id, body).subscribe({
       next: (saved) => {
+        if (changesOwnPassword) {
+          // The server invalidated every token of this account, including the current session.
+          this.saving.set(false);
+          this.auth?.logout('password-changed');
+          return;
+        }
         this.users.update(list => list.map(u => (u.id === saved.id ? saved : u)));
         this.resetForm();
         this.saving.set(false);

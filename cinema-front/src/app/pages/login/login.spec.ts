@@ -1,15 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
 import { LoginComponent } from './login';
 import { AuthService } from '../../services/auth.service';
 
-function setup() {
+function setup(query: Record<string, string> = {}) {
   const login = vi.fn();
   TestBed.configureTestingModule({
-    providers: [provideRouter([]), { provide: AuthService, useValue: { login } }]
+    providers: [
+      provideRouter([]),
+      { provide: AuthService, useValue: { login } },
+      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } }
+    ]
   });
   const fixture = TestBed.createComponent(LoginComponent);
   fixture.detectChanges();
@@ -92,5 +96,38 @@ describe('LoginComponent DOM', () => {
     cmp.submit();
     cmp.submit();
     expect(login).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no notice by default', () => {
+    const { el } = setup();
+    expect(el.querySelector('.alert')).toBeNull();
+  });
+
+  it('keeps the plain expiry notice for ?expired=1', () => {
+    const { el } = setup({ expired: '1' });
+    const alerts = el.querySelectorAll('.alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].textContent!.trim()).toBe('Tu sesión venció. Ingresá de nuevo.');
+  });
+
+  it('shows the password-changed notice for ?passwordChanged=1 and not the expiry one', () => {
+    const { el } = setup({ passwordChanged: '1' });
+    const alerts = el.querySelectorAll('.alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].textContent!.trim()).toBe('Cambiaste tu contraseña. Ingresá de nuevo.');
+    expect(el.textContent).not.toContain('Tu sesión venció');
+  });
+
+  it('clears the password-changed notice after a failed login', async () => {
+    const { fixture, el, login } = setup({ passwordChanged: '1' });
+    const res$ = new Subject<never>();
+    login.mockReturnValue(res$);
+    await type(fixture, 'email', 'a@b.com');
+    await type(fixture, 'password', 'mala');
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    res$.error(new HttpErrorResponse({ status: 401, error: { error: 'Credenciales inválidas', status: 401, timestamp: 't' } }));
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Cambiaste tu contraseña');
+    expect(el.querySelector('.alert-error')!.textContent).toContain('Credenciales inválidas');
   });
 });
