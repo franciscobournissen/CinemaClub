@@ -1,6 +1,7 @@
 package org.example.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.persistence.*;
 
@@ -44,6 +45,11 @@ public class Movie {
 
     private String classification;
 
+    /** Poster image URL (TMDB). Serialized, but never accepted from request bodies. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Column(name = "poster_url", length = 500)
+    private String posterUrl;
+
     public Movie() {
     }
 
@@ -81,6 +87,9 @@ public class Movie {
 
     public String getClassification() { return classification; }
     public void setClassification(String classification) { this.classification = classification; }
+
+    public String getPosterUrl() { return posterUrl; }
+    public void setPosterUrl(String posterUrl) { this.posterUrl = posterUrl; }
 
     @Override
     public String toString() {

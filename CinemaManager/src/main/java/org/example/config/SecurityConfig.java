@@ -42,6 +42,7 @@ public class SecurityConfig {
                         // Admin only
                         .requestMatchers("/api/users/**", "/api/tickets/summary").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/movies", "/api/functions/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/movies/*/poster/refresh", "/api/movies/posters/backfill").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/movies/*", "/api/functions/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/movies/*", "/api/functions/*").hasRole("ADMIN")
                         .requestMatchers("/api/rooms/**").hasRole("ADMIN")

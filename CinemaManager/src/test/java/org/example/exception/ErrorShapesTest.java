@@ -42,6 +42,13 @@ class ErrorShapesTest {
     @MockBean UserRepository userRepository;
     @MockBean UserService userService;
     @MockBean MovieService movieService;
+    @MockBean MoviePosterService moviePosterService;
+
+    /** The poster step is a pass-through here (a bare mock would return null and turn create/update into 404/empty). */
+    @org.junit.jupiter.api.BeforeEach
+    void posterPassThrough() {
+        when(moviePosterService.assignPoster(any(), any())).thenAnswer(i -> i.getArgument(0));
+    }
     @MockBean CinemaFunctionService functionService;
     @MockBean TicketService ticketService;
     @MockBean TicketPurchaseService ticketPurchaseService;
