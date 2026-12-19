@@ -8,6 +8,13 @@
     <nav class="topnav" aria-label="Navegación principal">
       <a class="topnav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Cartelera</a>
       <a class="topnav-link" routerLink="/tickets" routerLinkActive="active">Comprar entradas</a>
+      <a class="topnav-link topnav-icon-link" routerLink="/mis-tickets" routerLinkActive="active">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9a2 2 0 0 0 0 6v3h18v-3a2 2 0 0 1 0-6V6H3z"/>
+          <path d="M14 6v12" stroke-dasharray="2 3"/>
+        </svg>
+        Mis tickets
+      </a>
       @if (auth.isAdmin()) {
         <a class="topnav-link" routerLink="/admin">Panel de administración</a>
       }

@@ -1,6 +1,6 @@
 <section>
   <h1 class="page-title">🎟️ Comprar entradas</h1>
-  <p class="page-subtitle">Comprando como <strong>{{ currentUser()?.name }}</strong>. Elegí la función y el asiento.</p>
+  <p class="page-subtitle">Comprando como <strong>{{ currentUser()?.name }}</strong>. Elegí la función y tus butacas.</p>
 
   <div class="tickets-layout">
     <div class="card selectors">
@@ -21,8 +21,12 @@
       }
 
       @if (message(); as msg) {
-        <p class="alert" [class.alert-success]="msg.type === 'success'" [class.alert-error]="msg.type === 'error'">
+        <p class="alert" [class.alert-success]="msg.type === 'success'" [class.alert-error]="msg.type === 'error'"
+           [attr.role]="msg.type === 'success' ? 'status' : 'alert'">
           {{ msg.text }}
+          @if (msg.type === 'success') {
+            <a class="alert-link" routerLink="/mis-tickets">Ver mis tickets</a>
+          }
         </p>
       }
     </div>
@@ -35,39 +39,65 @@
           <p class="seat-notice">No pudimos cargar los asientos ocupados.</p>
         }
 
-        <div class="seat-grid" [style.--cols]="seatCols().length">
-          @for (row of seatRows(); track row) {
-            @for (col of seatCols(); track col) {
-              <button
-                type="button"
-                class="seat"
-                [class.seat-taken]="isOccupied(row, col)"
-                [class.seat-selected]="isSelected(row, col)"
-                [class.seat-off]="isDisabledSeat(row, col)"
-                [attr.title]="isDisabledSeat(row, col) ? 'Fuera de servicio' : null"
-                [attr.aria-label]="isDisabledSeat(row, col) ? 'Fila ' + row + ', Butaca ' + col + ', fuera de servicio' : null"
-                [disabled]="isOccupied(row, col) || isDisabledSeat(row, col)"
-                (click)="selectSeat(row, col)"
-              >
-                {{ row }}-{{ col }}
-              </button>
-            }
-          }
+        <div class="seat-scroll">
+          <div class="seat-map">
+            <div class="screen">PANTALLA</div>
+            <div class="seat-grid" [style.--cols]="seatCols().length">
+              @for (row of seatRows(); track row) {
+                <span class="row-label" aria-hidden="true">{{ row }}</span>
+                @for (col of seatCols(); track col) {
+                  <button
+                    type="button"
+                    class="seat"
+                    [class.seat-taken]="isOccupied(row, col)"
+                    [class.seat-selected]="isSelected(row, col)"
+                    [class.seat-off]="isDisabledSeat(row, col)"
+                    [attr.title]="isDisabledSeat(row, col) ? 'Fuera de servicio' : null"
+                    [attr.aria-label]="seatLabel(row, col)"
+                    [attr.aria-pressed]="isOccupied(row, col) || isDisabledSeat(row, col) ? null : isSelected(row, col)"
+                    [disabled]="isOccupied(row, col) || isDisabledSeat(row, col)"
+                    (click)="toggleSeat(row, col)"
+                  >{{ col }}</button>
+                }
+              }
+            </div>
+          </div>
         </div>
 
         <div class="seat-legend">
-          <span><span class="seat-swatch"></span> Disponible</span>
-          <span><span class="seat-swatch seat-swatch-selected"></span> Seleccionado</span>
-          <span><span class="seat-swatch seat-swatch-taken"></span> Ocupado</span>
+          <span><span class="seat-swatch"></span> Libre</span>
+          <span><span class="seat-swatch seat-swatch-selected"></span> Seleccionada</span>
+          <span><span class="seat-swatch seat-swatch-taken"></span> Ocupada</span>
           <span><span class="seat-swatch seat-swatch-off"></span> Fuera de servicio</span>
+        </div>
+
+        <div class="summary">
+          <p class="summary-line">Precio por entrada: <strong class="summary-price">{{ func.price | price }}</strong></p>
+          @if (selectedCount() === 0) {
+            <p class="empty-state">Elegí una o más butacas.</p>
+          } @else {
+            <ul class="chips" aria-label="Butacas elegidas">
+              @for (s of selectedSeats(); track s.row + ',' + s.col) {
+                <li class="seat-chip">
+                  Fila {{ s.row }} · Asiento {{ s.col }}
+                  <button type="button" class="chip-x" [attr.aria-label]="'Quitar fila ' + s.row + ', asiento ' + s.col" (click)="toggleSeat(s.row, s.col)">×</button>
+                </li>
+              }
+            </ul>
+            <button type="button" class="btn-link" (click)="clearSelection()">Limpiar selección</button>
+          }
+          <p class="summary-line">
+            {{ selectedCount() }} {{ selectedCount() === 1 ? 'entrada' : 'entradas' }} ·
+            Subtotal: <strong class="summary-subtotal">{{ subtotal() | price }}</strong>
+          </p>
         </div>
 
         <button
           class="btn btn-primary buy-btn"
-          [disabled]="!selectedSeat() || buying()"
+          [disabled]="selectedCount() === 0 || buying()"
           (click)="confirmPurchase()"
         >
-          @if (buying()) { Comprando… } @else { Comprar entrada }
+          @if (buying()) { Comprando… } @else { {{ buyLabel() }} }
         </button>
       } @else {
         <p class="empty-state">Elegí una función para ver el mapa de asientos.</p>
@@ -75,26 +105,4 @@
     </div>
   </div>
 
-  @if (currentUser()) {
-    <div class="card my-tickets">
-      <h2 class="page-subtitle-title">Mis tickets</h2>
-
-      @if (loadingTickets()) {
-        <p class="empty-state">Cargando tickets…</p>
-      } @else {
-        <ul class="ticket-list">
-          @for (t of myTickets(); track t.ticketId) {
-            <li class="ticket-row">
-              <strong>{{ t.movieTitle }}</strong>
-              <span>{{ t.roomName | roomLabel }}</span>
-              <span>Fila {{ t.rowNumber }}, Columna {{ t.colNumber }}</span>
-              <span class="ticket-date">{{ t.purchaseDate | date:'short' }}</span>
-            </li>
-          } @empty {
-            <li class="empty-state">Todavía no compraste entradas.</li>
-          }
-        </ul>
-      }
-    </div>
-  }
 </section>
