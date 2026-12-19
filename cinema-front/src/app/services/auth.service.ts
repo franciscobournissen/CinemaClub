@@ -61,10 +61,12 @@ export class AuthService {
       .pipe(tap(res => this.store(res)));
   }
 
-  logout(expired = false): void {
+  /** `true` flags an expired session; `'password-changed'` flags that the user's own password was just changed. */
+  logout(reason: boolean | 'password-changed' = false): void {
     this.session.set(null);
     localStorage.removeItem(SESSION_KEY);
-    this.router.navigate(['/login'], expired ? { queryParams: { expired: 1 } } : {});
+    const queryParams = reason === 'password-changed' ? { passwordChanged: 1 } : reason ? { expired: 1 } : null;
+    this.router.navigate(['/login'], queryParams ? { queryParams } : {});
   }
 
   private store(res: AuthResponse): void {

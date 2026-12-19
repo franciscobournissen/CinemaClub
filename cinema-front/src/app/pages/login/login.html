@@ -6,6 +6,9 @@
     @if (expired()) {
       <p class="alert alert-error">Tu sesión venció. Ingresá de nuevo.</p>
     }
+    @if (passwordChanged()) {
+      <p class="alert alert-error">Cambiaste tu contraseña. Ingresá de nuevo.</p>
+    }
     @if (error(); as msg) {
       <p class="alert alert-error">{{ msg }}</p>
     }

@@ -25,6 +25,8 @@ export class LoginComponent {
   error = signal<string | null>(null);
   expired = signal(this.route.snapshot.queryParamMap.get('expired') === '1');
 
+  passwordChanged = signal(this.route.snapshot.queryParamMap.get('passwordChanged') === '1');
+
   submit() {
     if (this.loading()) return;
     this.loading.set(true);
@@ -37,6 +39,7 @@ export class LoginComponent {
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);
         this.expired.set(false);
+        this.passwordChanged.set(false);
         // Shows the server text as is: 401 (wrong credentials) and 429 (too many attempts) carry their own message.
         this.error.set(extractErrorMessage(err, 'No se pudo iniciar sesión. Probá de nuevo.'));
       }

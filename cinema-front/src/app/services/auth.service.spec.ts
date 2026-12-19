@@ -96,6 +96,21 @@ describe('AuthService', () => {
     expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: { expired: 1 } });
   });
 
+  it("logout('password-changed') clears the session and flags the password change only", () => {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(admin));
+    const { service, navigate } = setup();
+    service.logout('password-changed');
+    expect(service.isLoggedIn()).toBe(false);
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: { passwordChanged: 1 } });
+  });
+
+  it('logout(false) behaves like a plain logout', () => {
+    const { service, navigate } = setup();
+    service.logout(false);
+    expect(navigate).toHaveBeenCalledWith(['/login'], {});
+  });
+
   it('ignores corrupted stored session', () => {
     localStorage.setItem(SESSION_KEY, '{not json');
     const { service } = setup();

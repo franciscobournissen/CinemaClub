@@ -35,8 +35,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith(PREFIX)) {
             // The database is the source of truth: a deleted user is rejected and the role comes from the DB,
             // so role changes by an admin take effect immediately (the token claim is ignored).
-            jwtService.parse(header.substring(PREFIX.length()).trim())
-                    .flatMap(claims -> userRepository.findById(claims.id()))
+            // A token whose version differs from the stored one predates a password change: treated as invalid.
+            jwtService.parseClaims(header.substring(PREFIX.length()).trim())
+                    .flatMap(claims -> userRepository.findById(claims.id())
+                            .filter(dbUser -> dbUser.getTokenVersion() == claims.tokenVersion()))
                     .ifPresent(dbUser -> {
                         var principal = new AuthUser(dbUser.getId(), dbUser.getEmail(), dbUser.getRole());
                         var auth = new UsernamePasswordAuthenticationToken(

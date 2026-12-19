@@ -13,6 +13,7 @@ const ana = { id: 1, name: 'Ana', email: 'ana@x.com', role: 'CLIENT' as const };
 const root = { id: 2, name: 'Root', email: 'root@x.com', role: 'ADMIN' as const };
 
 function setup(overrides: Record<string, unknown> = {}) {
+  const logout = vi.fn();
   const svc = {
     getUsers: vi.fn(() => of([ana, root])),
     createUser: vi.fn(),
@@ -22,13 +23,13 @@ function setup(overrides: Record<string, unknown> = {}) {
   TestBed.configureTestingModule({
     providers: [
       { provide: UserService, useValue: svc },
-      { provide: AuthService, useValue: { user: () => ({ userId: 2 }) } }
+      { provide: AuthService, useValue: { user: () => ({ userId: 2 }), logout } }
     ]
   });
   const fixture = TestBed.createComponent(UsuariosComponent);
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
-  return { fixture, cmp: fixture.componentInstance, svc, el };
+  return { fixture, cmp: fixture.componentInstance, svc, el, logout };
 }
 
 const click = (el: HTMLElement, sel: string) => (el.querySelector(sel) as HTMLButtonElement).click();
@@ -252,6 +253,50 @@ describe('UsuariosComponent', () => {
     expect(el.querySelector('#user-form-panel')).toBeNull();
     expect(el.querySelector('.alert-success')?.textContent).toContain('Usuario actualizado.');
     expect(rowsOf(el)[0]).toContain('Otro');
+  });
+
+  it('changing the OWN password logs the admin out with the password-changed notice', () => {
+    const updated = { ...root };
+    const { cmp, svc, fixture, el, logout } = setup({ updateUser: vi.fn(() => of(updated)) });
+    (el.querySelectorAll('.btn-edit')[1] as HTMLButtonElement).click(); fixture.detectChanges();
+    cmp.password.set('nueva123'); fixture.detectChanges();
+    cmp.submit(); fixture.detectChanges();
+    click(el, '.btn-confirm-yes'); fixture.detectChanges();
+    expect(svc.updateUser).toHaveBeenCalledWith(2, { name: 'Root', email: 'root@x.com', newPassword: 'nueva123' });
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(logout).toHaveBeenCalledWith('password-changed');
+    expect(cmp.saving()).toBe(false);
+  });
+
+  it('editing the own account WITHOUT a new password does not log out', () => {
+    const { cmp, fixture, el, logout } = setup({ updateUser: vi.fn(() => of(root)) });
+    (el.querySelectorAll('.btn-edit')[1] as HTMLButtonElement).click(); fixture.detectChanges();
+    cmp.name.set('Root 2'); fixture.detectChanges();
+    cmp.submit(); fixture.detectChanges();
+    click(el, '.btn-confirm-yes'); fixture.detectChanges();
+    expect(logout).not.toHaveBeenCalled();
+    expect(el.querySelector('.alert-success')?.textContent).toContain('Usuario actualizado.');
+  });
+
+  it("changing ANOTHER user's password does not log the admin out", () => {
+    const { cmp, fixture, el, logout } = setup({ updateUser: vi.fn(() => of(ana)) });
+    click(el, '.btn-edit'); fixture.detectChanges();
+    cmp.password.set('nueva123'); fixture.detectChanges();
+    cmp.submit(); fixture.detectChanges();
+    click(el, '.btn-confirm-yes'); fixture.detectChanges();
+    expect(logout).not.toHaveBeenCalled();
+    expect(el.querySelector('.alert-success')?.textContent).toContain('Usuario actualizado.');
+  });
+
+  it('a failed own-password change does not log out', () => {
+    const { cmp, fixture, el, logout } = setup({
+      updateUser: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 400, error: { error: 'x' } })))
+    });
+    (el.querySelectorAll('.btn-edit')[1] as HTMLButtonElement).click(); fixture.detectChanges();
+    cmp.password.set('nueva123'); fixture.detectChanges();
+    cmp.submit(); fixture.detectChanges();
+    click(el, '.btn-confirm-yes'); fixture.detectChanges();
+    expect(logout).not.toHaveBeenCalled();
   });
 
   it('sends newPassword when typed', () => {

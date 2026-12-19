@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,6 +60,7 @@ public class UserService {
         return saved;
     }
 
+    @Transactional
     public Optional<User> update(Long id, UserUpdateRequest request, Long actorId) {
         if (request == null) {
             throw new IllegalArgumentException("El cuerpo de la solicitud es obligatorio.");
@@ -113,12 +115,16 @@ public class UserService {
         }
         if (changePassword) {
             user.setPassword(passwordEncoder.encode(newPassword));
+            user.setTokenVersion(user.getTokenVersion() + 1); // invalidates every token issued before this change
             changed.add("password");
         }
 
         User saved;
         try {
             saved = userRepository.save(user);
+            // update() is transactional and the entity is managed, so save() alone would defer the unique-email
+            // violation to commit time, outside this try. Flush here to translate it into the usual 409.
+            userRepository.flush();
         } catch (DataIntegrityViolationException e) {
             throw new IllegalStateException(UserRules.DUPLICATE_EMAIL);
         }
