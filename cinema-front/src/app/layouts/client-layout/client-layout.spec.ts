@@ -60,4 +60,18 @@ describe('ClientLayoutComponent', () => {
     expect(link.textContent!.trim()).toBe('Créditos');
     expect(link.getAttribute('href')).toBe('/creditos');
   });
+
+  it.each([null, 'ADMIN'] as const)('has a skip link as the first focusable element (%s)', role => {
+    const el = render(role);
+    const first = el.querySelector('a, button, input, select, textarea, [tabindex]')!;
+    expect(first.classList.contains('skip-link')).toBe(true);
+    expect(first.getAttribute('href')).toBe('#contenido-principal');
+    expect(first.textContent!.trim()).toBe('Saltar al contenido');
+  });
+
+  it('marks main as the focusable skip-link target', () => {
+    const main = render(null).querySelector('main')!;
+    expect(main.id).toBe('contenido-principal');
+    expect(main.getAttribute('tabindex')).toBe('-1');
+  });
 });

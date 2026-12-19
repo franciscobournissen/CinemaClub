@@ -12,12 +12,12 @@
 .card-link {
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--color-primary-dark);
+  color: var(--color-accent);
   text-decoration: none;
 }
 
 .card-link:hover {
-  color: var(--color-primary);
+  color: var(--color-accent-hover);
 }
 
 .movie-list {
@@ -38,8 +38,8 @@
   flex: 0 0 84px;
   height: 120px;
   border-radius: var(--radius-sm);
-  background: linear-gradient(160deg, var(--color-primary-dark), var(--color-primary));
-  color: var(--color-white);
+  background: linear-gradient(160deg, var(--color-surface-raised), var(--color-bg));
+  color: var(--color-text);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -74,5 +74,5 @@
 .movie-info .movie-rooms {
   margin-top: var(--space-sm);
   font-weight: 600;
-  color: var(--color-primary-dark);
+  color: var(--color-accent-2);
 }

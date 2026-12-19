@@ -1,23 +1,22 @@
 /* Sistema de diseño — Cine Astral (cinema-front) */
 
 :root {
-  /* Paleta de marca */
-  --color-primary: #00BFFF;        /* acciones principales, links activos */
-  --color-primary-light: #80D2FF;  /* hover suave, badges, botones secundarios */
-  --color-primary-dark: #005B7F;   /* header, footer, texto destacado */
-  --color-surface-tint: #E0F7FA;   /* fondo general de la app */
-
-  /* Neutros derivados (no forman parte de la paleta de marca) */
-  --color-white: #FFFFFF;
-  --color-text: #12303B;
-  --color-text-muted: #5C7A85;
-  --color-border: #C9EAF2;
-
-  /* Semántico puntual */
-  --color-danger: #D64545;
-  --color-success: #2E9E6C;
-
-  /* Tipografía */
+  /* Sala oscura: tokens semánticos */
+  --color-bg: #07121C;             /* fondo de página */
+  --color-surface: #0E2133;        /* tarjetas, header, sidebar, diálogos */
+  --color-surface-raised: #16304A; /* inputs, butacas, KPIs, pistas, hover, botón secundario */
+  --color-border: #26435F;         /* bordes decorativos */
+  --color-border-strong: #5F7F9C;  /* bordes que identifican un control (>= 3:1) */
+  --color-text: #F2EBDD;
+  --color-text-muted: #A9B8C6;
+  --color-accent: #E4B454;         /* acción principal, selección, links */
+  --color-accent-hover: #F2CC7A;
+  --color-on-accent: #1A1203;      /* texto sobre el acento */
+  --color-accent-2: #E49C54;       /* acento secundario (precios, badges) */
+  --color-danger: #FF8A80;
+  --color-success: #5FD39A;
+  --color-warning: #F2C36B;
+  --color-focus: #FCE49C;
   --font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
 
   /* Espaciado */
@@ -30,7 +29,9 @@
   /* Forma */
   --radius-sm: 6px;
   --radius-md: 12px;
-  --shadow-card: 0 2px 8px rgba(0, 91, 127, 0.12);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
+
+  color-scheme: dark;
 }
 
 * {
@@ -45,7 +46,7 @@ html, body {
 
 body {
   font-family: var(--font-sans);
-  background-color: var(--color-surface-tint);
+  background-color: var(--color-bg);
   color: var(--color-text);
 }
 
@@ -54,14 +55,63 @@ button {
 }
 
 a {
-  color: inherit;
+  color: var(--color-accent);
+  text-underline-offset: 0.2em;
+}
+
+::selection {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* Accesibilidad: anillo de foco global */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Enlace para saltar al contenido: oculto hasta recibir foco */
+.skip-link {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2000;
+  padding: var(--space-sm) var(--space-md);
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
+  transform: translateY(-120%);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
 }
 
 /* Componentes compartidos entre páginas */
 
 .page-title {
   margin: 0 0 var(--space-xs);
-  color: var(--color-primary-dark);
+  color: var(--color-text);
 }
 
 .page-subtitle {
@@ -105,31 +155,33 @@ a {
 }
 
 .btn-primary {
-  background-color: var(--color-primary);
-  color: var(--color-white);
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--color-primary-dark);
+  background-color: var(--color-accent-hover);
 }
 
+/* El borde de 1px es un box-shadow inset para no cambiar el tamaño del botón */
 .btn-secondary {
-  background-color: var(--color-primary-light);
-  color: var(--color-primary-dark);
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background-color: var(--color-primary);
-  color: var(--color-white);
+  color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 
 .btn-danger {
-  background-color: #b00020;
-  color: var(--color-white);
+  background-color: var(--color-danger);
+  color: var(--color-bg);
 }
 
 .btn-danger:hover:not(:disabled) {
-  background-color: #8c0019;
+  background-color: color-mix(in srgb, var(--color-danger) 80%, white);
 }
 
 .form-actions.dialog-actions {
@@ -141,7 +193,7 @@ a {
 .dialog-warnings {
   margin: var(--space-sm) 0;
   padding-left: 1.2rem;
-  color: #8a4b00;
+  color: var(--color-warning);
   font-weight: 600;
 }
 
@@ -149,7 +201,7 @@ a {
   padding: var(--space-sm) var(--space-md);
   border: 1px solid var(--color-danger);
   border-radius: var(--radius-sm);
-  background-color: rgba(214, 69, 69, 0.10);
+  background-color: color-mix(in srgb, var(--color-danger) 15%, transparent);
   color: var(--color-danger);
 }
 
@@ -169,13 +221,13 @@ a {
 }
 
 .alert-success {
-  background-color: rgba(46, 158, 108, 0.12);
+  background-color: color-mix(in srgb, var(--color-success) 15%, transparent);
   color: var(--color-success);
   border: 1px solid var(--color-success);
 }
 
 .alert-error {
-  background-color: rgba(214, 69, 69, 0.10);
+  background-color: color-mix(in srgb, var(--color-danger) 15%, transparent);
   color: var(--color-danger);
   border: 1px solid var(--color-danger);
 }
@@ -193,18 +245,23 @@ a {
   font-weight: 600;
 }
 
-.field select {
-  padding: var(--space-sm);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  font-family: inherit;
-  font-size: 0.95rem;
-  background-color: var(--color-white);
+.field select,
+.field input,
+.field textarea {
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface-raised);
   color: var(--color-text);
 }
 
+.field select {
+  padding: var(--space-sm);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+
 .card {
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
   border-radius: var(--radius-md);
   padding: var(--space-lg);
   box-shadow: var(--shadow-card);
@@ -215,7 +272,7 @@ a {
   font-size: 1rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: var(--color-primary-dark);
+  color: var(--color-text);
 }
 
 /* Contenedor que da scroll horizontal a tablas anchas en ventanas angostas */

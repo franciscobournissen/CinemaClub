@@ -17,7 +17,6 @@
   width: 100%;
   font: inherit;
   padding: var(--space-sm);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
 }
 
@@ -34,7 +33,7 @@
 .rooms-table th {
   text-align: left;
   padding: var(--space-sm) var(--space-md);
-  color: var(--color-primary-dark);
+  color: var(--color-text);
   border-bottom: 2px solid var(--color-border);
   font-size: 0.85rem;
 }
@@ -60,14 +59,13 @@
 .seat-editor-title {
   margin: 0;
   font-weight: 600;
-  color: var(--color-primary-dark);
+  color: var(--color-text);
 }
 
 .seat-scroll {
   overflow-x: auto;
   max-width: 100%;
   padding: var(--space-sm);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
 }
 
@@ -99,20 +97,24 @@
   height: 26px;
   padding: 0;
   font-size: 0.6rem;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  background-color: var(--color-surface-tint);
-  color: var(--color-primary-dark);
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
   cursor: pointer;
 }
 
-.seat-btn:hover,
+.seat-btn:hover {
+  border-color: var(--color-accent);
+}
+
 .seat-btn:focus-visible {
-  border-color: var(--color-primary);
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .seat-off {
-  background: repeating-linear-gradient(45deg, var(--color-border), var(--color-border) 3px, var(--color-white) 3px, var(--color-white) 6px);
+  background: repeating-linear-gradient(45deg, var(--color-border), var(--color-border) 3px, var(--color-bg) 3px, var(--color-bg) 6px);
   color: var(--color-text-muted);
   text-decoration: line-through;
 }
@@ -131,14 +133,14 @@
   width: 12px;
   height: 12px;
   border-radius: 3px;
-  background-color: var(--color-surface-tint);
-  border: 1px solid var(--color-border);
+  background-color: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
   vertical-align: middle;
   margin-right: var(--space-xs);
 }
 
 .seat-swatch-off {
-  background: repeating-linear-gradient(45deg, var(--color-border), var(--color-border) 2px, var(--color-white) 2px, var(--color-white) 4px);
+  background: repeating-linear-gradient(45deg, var(--color-border), var(--color-border) 2px, var(--color-bg) 2px, var(--color-bg) 4px);
 }
 
 .disabled-hint {

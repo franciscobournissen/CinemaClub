@@ -23,19 +23,19 @@
   display: flex;
   align-items: flex-end;
   border-radius: var(--radius-sm);
-  background-color: var(--color-surface-tint);
+  background-color: var(--color-surface-raised);
   overflow: hidden;
 }
 
 .chart-bar {
   width: 100%;
-  background-color: var(--color-primary);
+  background-color: var(--color-accent);
 }
 
 .chart-value {
   font-weight: 700;
   font-size: 0.85rem;
-  color: var(--color-primary-dark);
+  color: var(--color-text);
 }
 
 .chart-label {
