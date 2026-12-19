@@ -16,8 +16,11 @@
 
 .auth-brand {
   margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
   text-align: center;
-  color: var(--color-accent);
 }
 
 .auth-alt {

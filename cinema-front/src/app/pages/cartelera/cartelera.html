@@ -1,5 +1,5 @@
 <section>
-  <h1 class="page-title">🍿 Películas</h1>
+  <h1 class="page-title">Películas</h1>
   <p class="page-subtitle">Elegí una película para ver sus funciones disponibles.</p>
 
   <div class="movie-grid">
@@ -30,7 +30,7 @@
     <div class="functions-panel">
       <div class="functions-head">
         <app-poster [url]="selectedMoviePoster()" [title]="selectedMovieTitle() ?? ''" size="lg" />
-        <h2 class="functions-title">🎟️ Funciones — {{ selectedMovieTitle() }}</h2>
+        <h2 class="functions-title">Funciones — {{ selectedMovieTitle() }}</h2>
       </div>
 
       @if (loadingFunctions()) {
