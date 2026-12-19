@@ -67,3 +67,33 @@ describe('MovieService', () => {
     http.verify();
   });
 });
+
+describe('MovieService posters', () => {
+  function setup() {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    return { service: TestBed.inject(MovieService), http: TestBed.inject(HttpTestingController) };
+  }
+
+  it('refreshPoster POSTs /movies/{id}/poster/refresh and returns the movie', () => {
+    const { service, http } = setup();
+    let res: unknown;
+    service.refreshPoster(4).subscribe(r => (res = r));
+    const req = http.expectOne(`${environment.apiUrl}/movies/4/poster/refresh`);
+    expect(req.request.method).toBe('POST');
+    const movie = { id: 4, title: 'Dune', posterUrl: 'https://image.tmdb.org/t/p/w342/a.jpg' };
+    req.flush(movie);
+    expect(res).toEqual(movie);
+    http.verify();
+  });
+
+  it('backfillPosters POSTs /movies/posters/backfill and returns the counts', () => {
+    const { service, http } = setup();
+    let res: unknown;
+    service.backfillPosters().subscribe(r => (res = r));
+    const req = http.expectOne(`${environment.apiUrl}/movies/posters/backfill`);
+    expect(req.request.method).toBe('POST');
+    req.flush({ processed: 3, found: 2, notFound: 1 });
+    expect(res).toEqual({ processed: 3, found: 2, notFound: 1 });
+    http.verify();
+  });
+});

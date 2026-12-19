@@ -6,11 +6,12 @@ import { Subscription } from 'rxjs';
 import { CLASSIFICATIONS, Movie, MovieImpact } from '../../models/movie.model';
 import { MAX_GENRES, MAX_GENRE_LENGTH, SUGGESTED_GENRES, formatGenres } from '../../utils/genres';
 import { extractErrorMessage } from '../../models/api-error.model';
+import { PosterComponent } from '../../shared/poster/poster';
 
 @Component({
   selector: 'app-admin-peliculas',
   standalone: true,
-  imports: [ConfirmDialogComponent],
+  imports: [ConfirmDialogComponent, PosterComponent],
   templateUrl: './admin-peliculas.html',
   styleUrls: ['./admin-peliculas.css']
 })
@@ -48,6 +49,48 @@ export class AdminPeliculasComponent implements OnInit {
 
   saving = signal(false);
   message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  /** True while a poster search or the bulk completion is running. */
+  posterBusy = signal(false);
+
+  /** Looks up the poster of one movie and updates its row in place. */
+  refreshPoster(id: number) {
+    if (this.posterBusy()) return;
+    this.posterBusy.set(true);
+    this.message.set(null);
+    this.movieService.refreshPoster(id).subscribe({
+      next: (saved) => {
+        this.posterBusy.set(false);
+        this.movies.update(list => list.map(m => m.id === id ? saved : m));
+        this.message.set(saved.posterUrl
+          ? { type: 'success', text: `Poster encontrado para «${saved.title}».` }
+          : { type: 'error', text: `No encontramos un poster para «${saved.title}». Revisá el título o probá más tarde.` });
+      },
+      error: (err) => {
+        this.posterBusy.set(false);
+        this.message.set({ type: 'error', text: extractErrorMessage(err, 'No pudimos buscar el poster. Intentá de nuevo.') });
+      }
+    });
+  }
+
+  /** Completes the posters of every movie that lacks one, then refreshes the list. */
+  backfillPosters() {
+    if (this.posterBusy()) return;
+    this.posterBusy.set(true);
+    this.message.set(null);
+    this.movieService.backfillPosters().subscribe({
+      next: (res) => {
+        this.posterBusy.set(false);
+        this.message.set({ type: 'success', text: `Posters completados: ${res.found} de ${res.processed}. Sin poster: ${res.notFound}.` });
+        // Silent reload (no spinner) so the rows show the new posters.
+        this.movieService.getMovies().subscribe({ next: (data) => this.movies.set(data), error: () => {} });
+      },
+      error: (err) => {
+        this.posterBusy.set(false);
+        this.message.set({ type: 'error', text: extractErrorMessage(err, 'No pudimos completar los posters. Intentá de nuevo.') });
+      }
+    });
+  }
 
   /** Película pendiente de confirmación de borrado (abre el modal). */
   deleteTarget = signal<Movie | null>(null);

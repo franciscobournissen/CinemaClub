@@ -1,0 +1,33 @@
+:host {
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+}
+
+.poster {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+
+.poster-sm { width: 48px; }
+.poster-md { width: 96px; }
+.poster-lg { width: 140px; }
+
+/* Absolute fill: a percentage height does not resolve against an aspect-ratio box in every context
+   (e.g. a table cell), which let the image keep its natural height and crop the poster. */
+.poster img,
+.poster svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.poster img {
+  object-fit: cover;
+}

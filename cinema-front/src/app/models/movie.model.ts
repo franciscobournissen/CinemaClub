@@ -7,6 +7,8 @@ export interface Movie {
     lengthMin: number;
     genres: string[];
     classification: string;
+    /** https URL of the poster (image.tmdb.org) or null when none was found. */
+    posterUrl?: string | null;
 }
 
 export interface NewMovie {
@@ -23,4 +25,11 @@ export interface MovieImpact {
   upcomingFunctions: number;
   ticketsSold: number;
   upcomingTicketsSold: number;
+}
+
+/** Result of the bulk poster completion. */
+export interface PosterBackfillResult {
+  processed: number;
+  found: number;
+  notFound: number;
 }

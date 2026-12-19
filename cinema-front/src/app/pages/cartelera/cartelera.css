@@ -82,3 +82,26 @@
 .function-price {
   margin-left: auto;
 }
+
+.movie-card-main {
+  display: flex;
+  gap: var(--space-md);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.movie-card-body {
+  min-width: 0;
+}
+
+.functions-head {
+  display: flex;
+  gap: var(--space-md);
+  align-items: flex-start;
+  margin-bottom: var(--space-md);
+}
+
+.functions-head .functions-title {
+  margin: 0;
+  min-width: 0;
+}

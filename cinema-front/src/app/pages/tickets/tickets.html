@@ -16,6 +16,13 @@
         </select>
       </div>
 
+      @if (selectedFunction(); as sel) {
+        <div class="media-row">
+          <app-poster [url]="sel.movie.posterUrl" [title]="sel.movie.title" size="sm" />
+          <strong>{{ sel.movie.title }}</strong>
+        </div>
+      }
+
       @if (unavailableNotice()) {
         <p class="alert alert-error">Esa función ya comenzó o no está disponible. Elegí otra.</p>
       }
