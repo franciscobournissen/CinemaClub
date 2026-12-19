@@ -17,6 +17,10 @@ export class MovieService {
     return this.http.get<Movie[]>(this.apiUrl);
   }
 
+  getMovie(id: number): Observable<Movie> {
+    return this.http.get<Movie>(`${this.apiUrl}/${id}`);
+  }
+
   createMovie(movie: NewMovie): Observable<Movie> {
     return this.http.post<Movie>(this.apiUrl, movie);
   }

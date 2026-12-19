@@ -16,6 +16,11 @@
 .poster-sm { width: 48px; }
 .poster-md { width: 96px; }
 .poster-lg { width: 140px; }
+.poster-xl { width: 160px; }
+
+@media (min-width: 768px) {
+  .poster-xl { width: 240px; }
+}
 
 /* Absolute fill: a percentage height does not resolve against an aspect-ratio box in every context
    (e.g. a table cell), which let the image keep its natural height and crop the poster. */
