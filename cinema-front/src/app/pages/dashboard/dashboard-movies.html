@@ -1,0 +1,28 @@
+<div class="card">
+  <div class="card-head">
+    <h2 class="card-title">Películas en cartelera</h2>
+    <a class="card-link" routerLink="/admin/peliculas">Ver todas</a>
+  </div>
+
+  @if (loading()) {
+    <p class="empty-state">Cargando cartelera…</p>
+  } @else {
+    <div class="movie-list">
+      @for (movie of movies(); track movie.id) {
+        <article class="movie-item">
+          <div class="poster" aria-hidden="true">
+            <span>{{ movie.title }}</span>
+          </div>
+          <div class="movie-info">
+            <h3 class="movie-name">{{ movie.title }}</h3>
+            <p class="movie-genre">{{ genresText(movie) }}</p>
+            <p class="movie-meta">{{ movie.lengthMin }} min · {{ movie.classification }}</p>
+            <p class="movie-rooms">{{ roomsText(movie.id) }}</p>
+          </div>
+        </article>
+      } @empty {
+        <p class="empty-state">Todavía no hay películas cargadas.</p>
+      }
+    </div>
+  }
+</div>

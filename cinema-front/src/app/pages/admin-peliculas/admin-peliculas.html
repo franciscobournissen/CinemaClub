@@ -86,35 +86,37 @@
     } @else if (loadError()) {
       <p class="alert alert-error">No pudimos cargar las películas.</p>
     } @else {
-      <table class="movies-table">
-        <thead>
-          <tr>
-            <th>Título</th>
-            <th>Género</th>
-            <th>Duración</th>
-            <th>Clasificación</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (m of movies(); track m.id) {
-            <tr class="movie-row">
-              <td>{{ m.title }}</td>
-              <td class="movie-genres">{{ genresText(m) }}</td>
-              <td>{{ m.lengthMin }} min</td>
-              <td>{{ m.classification }}</td>
-              <td class="actions">
-                <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || saving()" (click)="openEdit(m.id)">Editar</button>
-                <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null || saving()" (click)="askDelete(m.id)">Eliminar</button>
-              </td>
-            </tr>
-          } @empty {
+      <div class="table-scroll">
+        <table class="movies-table">
+          <thead>
             <tr>
-              <td colspan="5" class="empty-state">Todavía no hay películas.</td>
+              <th>Título</th>
+              <th>Género</th>
+              <th>Duración</th>
+              <th>Clasificación</th>
+              <th></th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (m of movies(); track m.id) {
+              <tr class="movie-row">
+                <td>{{ m.title }}</td>
+                <td class="movie-genres">{{ genresText(m) }}</td>
+                <td>{{ m.lengthMin }} min</td>
+                <td>{{ m.classification }}</td>
+                <td class="actions">
+                  <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || saving()" (click)="openEdit(m.id)">Editar</button>
+                  <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null || saving()" (click)="askDelete(m.id)">Eliminar</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-state">Todavía no hay películas.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
   </div>
 

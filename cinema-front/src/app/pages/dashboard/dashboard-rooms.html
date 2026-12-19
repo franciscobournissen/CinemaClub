@@ -1,0 +1,23 @@
+<div class="card">
+  <h2 class="card-title">Ocupación de salas</h2>
+
+  <ul class="room-list">
+    @for (r of rooms(); track r.roomId) {
+      <li class="room-row">
+        <div class="room-head">
+          <span class="room-name">{{ r.roomName | roomLabel }}</span>
+          <span class="room-pct">{{ r.occupancy | number:'1.0-1' }}%</span>
+        </div>
+        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="r.occupancy">
+          <div class="bar-fill" [style.width.%]="r.occupancy"></div>
+        </div>
+        <span class="room-detail">
+          {{ r.ticketsSold }} de {{ r.capacity * r.functions }} asientos ·
+          {{ r.functions }} {{ r.functions === 1 ? 'función' : 'funciones' }}
+        </span>
+      </li>
+    } @empty {
+      <li class="empty-state">No hay salas cargadas.</li>
+    }
+  </ul>
+</div>

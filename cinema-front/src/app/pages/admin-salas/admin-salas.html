@@ -80,33 +80,35 @@
     } @else if (loadError()) {
       <p class="alert alert-error">No pudimos cargar las salas.</p>
     } @else {
-      <table class="rooms-table">
-        <thead>
-          <tr>
-            <th>Nombre</th>
-            <th>Filas x columnas</th>
-            <th>Capacidad</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of rooms(); track r.id) {
-            <tr class="room-row">
-              <td>{{ r.name }}</td>
-              <td>{{ r.totalRows }} x {{ r.totalCols }}</td>
-              <td>{{ roomCapacity(r) }} butacas@if (disabledCount(r); as n) { <span class="hint disabled-hint">({{ n }} {{ n === 1 ? 'inhabilitada' : 'inhabilitadas' }})</span> }</td>
-              <td class="actions">
-                <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || saving()" (click)="startEdit(r)">Editar</button>
-                <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null || saving()" (click)="askDelete(r.id)">Eliminar</button>
-              </td>
-            </tr>
-          } @empty {
+      <div class="table-scroll">
+        <table class="rooms-table">
+          <thead>
             <tr>
-              <td colspan="4" class="empty-state">Todavía no hay salas.</td>
+              <th>Nombre</th>
+              <th>Filas x columnas</th>
+              <th>Capacidad</th>
+              <th></th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (r of rooms(); track r.id) {
+              <tr class="room-row">
+                <td>{{ r.name }}</td>
+                <td>{{ r.totalRows }} x {{ r.totalCols }}</td>
+                <td>{{ roomCapacity(r) }} butacas@if (disabledCount(r); as n) { <span class="hint disabled-hint">({{ n }} {{ n === 1 ? 'inhabilitada' : 'inhabilitadas' }})</span> }</td>
+                <td class="actions">
+                  <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || saving()" (click)="startEdit(r)">Editar</button>
+                  <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null || saving()" (click)="askDelete(r.id)">Eliminar</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="empty-state">Todavía no hay salas.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
   </div>
 

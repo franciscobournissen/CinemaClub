@@ -1,0 +1,53 @@
+<div class="card">
+  <h2 class="card-title">Resumen</h2>
+
+  <div class="kpis">
+    <div class="kpi">
+      <span class="kpi-value">
+        @if (summary(); as s) { ${{ s.totalRevenue | number:'1.0-0' }} } @else { — }
+      </span>
+      <span class="kpi-label">Ventas totales</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-value">
+        @if (summary(); as s) { {{ s.ticketsSold | number:'1.0-0' }} } @else { — }
+      </span>
+      <span class="kpi-label">Entradas vendidas</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-value">
+        @if (summary(); as s) { {{ s.averageOccupancy | number:'1.0-1' }}% } @else { — }
+      </span>
+      <span class="kpi-label">Ocupación media</span>
+    </div>
+  </div>
+
+  <dl class="summary">
+    <div class="summary-row">
+      <dt>Películas en cartelera</dt>
+      <dd>{{ moviesCount() }}</dd>
+    </div>
+    <div class="summary-row">
+      <dt>Sesiones próximas</dt>
+      <dd>{{ upcomingCount() }}</dd>
+    </div>
+    <div class="summary-row">
+      <dt>Salas</dt>
+      <dd>{{ roomsCount() }}</dd>
+    </div>
+    <div class="summary-row">
+      <dt>Usuarios registrados</dt>
+      <dd>{{ usersCount() }}</dd>
+    </div>
+    <div class="summary-row">
+      <dt>Próxima sesión</dt>
+      <dd>
+        @if (nextFunction(); as next) {
+          {{ next.startTime | date:'EEE d, HH:mm' }} · {{ next.movie.title }}
+        } @else {
+          —
+        }
+      </dd>
+    </div>
+  </dl>
+</div>

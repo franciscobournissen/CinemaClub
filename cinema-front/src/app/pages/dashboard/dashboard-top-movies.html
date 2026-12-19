@@ -1,0 +1,23 @@
+<div class="card">
+  <h2 class="card-title">Películas más vendidas</h2>
+
+  <ol class="top-list">
+    @for (m of topMovies(); track m.movieId) {
+      <li class="top-row">
+        <span class="top-rank">{{ m.rank }}</span>
+        <div class="top-body">
+          <div class="room-head">
+            <span class="room-name">{{ m.title }}</span>
+            <span class="room-pct">{{ m.money }}</span>
+          </div>
+          <span class="room-detail">{{ m.ticketsSold }} {{ m.ticketsSold === 1 ? 'entrada vendida' : 'entradas vendidas' }}</span>
+          <div class="bar" aria-hidden="true">
+            <div class="bar-fill" [style.width.%]="m.pct"></div>
+          </div>
+        </div>
+      </li>
+    } @empty {
+      <li class="empty-state">Todavía no hay ventas.</li>
+    }
+  </ol>
+</div>

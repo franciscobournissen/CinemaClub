@@ -1,6 +1,5 @@
 import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { DatePipe } from '@angular/common';
 
 import { MovieService } from '../../services/movie.service';
 import { FunctionService } from '../../services/function.service';
@@ -8,14 +7,20 @@ import { UserService } from '../../services/user.service';
 import { TicketService } from '../../services/ticket.service';
 
 import { Movie } from '../../models/movie.model';
-import { formatGenres } from '../../utils/genres';
 import { CinemaFunction } from '../../models/cinema-function.model';
 import { User } from '../../models/user.model';
 import { SalesSummary } from '../../models/ticket.model';
 
 import { NOW } from '../../utils/function-time';
 import { FunctionOccupancy } from '../../models/ticket.model';
-import { RoomLabelPipe, roomLabel } from '../../pipes/room-label.pipe';
+import { roomLabel } from '../../pipes/room-label.pipe';
+
+import { DashboardMoviesComponent } from './dashboard-movies';
+import { DashboardSummaryComponent } from './dashboard-summary';
+import { DashboardUpcomingComponent } from './dashboard-upcoming';
+import { DashboardSalesChartComponent } from './dashboard-sales-chart';
+import { DashboardTopMoviesComponent } from './dashboard-top-movies';
+import { DashboardRoomsComponent } from './dashboard-rooms';
 
 /** Una función con menos de este % de ocupación se considera de "poca venta". */
 export const LOW_SALES_THRESHOLD = 25;
@@ -45,7 +50,15 @@ export function dayLabel(date: string): string {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, RouterLink, RoomLabelPipe],
+  imports: [
+    DatePipe,
+    DashboardMoviesComponent,
+    DashboardSummaryComponent,
+    DashboardUpcomingComponent,
+    DashboardSalesChartComponent,
+    DashboardTopMoviesComponent,
+    DashboardRoomsComponent
+  ],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.css']
 })
@@ -58,7 +71,6 @@ export class DashboardComponent implements OnInit {
   private now = inject(NOW);
   private destroyRef = inject(DestroyRef);
 
-  readonly genresText = formatGenres;
   movies = signal<Movie[]>([]);
   functions = signal<CinemaFunction[]>([]);
   users = signal<User[]>([]);
@@ -124,7 +136,7 @@ export class DashboardComponent implements OnInit {
 
   rooms = computed(() => this.summary()?.rooms ?? []);
 
-  private roomsByMovie = computed(() => {
+  readonly roomsByMovie = computed(() => {
     const byMovie = new Map<number, string[]>();
     for (const f of this.upcomingFunctions()) {
       const label = roomLabel(f.room.name);
@@ -157,16 +169,6 @@ export class DashboardComponent implements OnInit {
       next: (data) => { this.summary.set(data); this.done(); },
       error: (err) => this.fail('ventas', err)
     });
-  }
-
-  whenText(startTime: string): string {
-    return new Date(startTime).toLocaleString('es-AR', {
-      weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
-    });
-  }
-
-  roomsText(movieId: number): string {
-    return this.roomsByMovie().get(movieId)?.join(', ') ?? 'Sin funciones próximas';
   }
 
   private done() {
