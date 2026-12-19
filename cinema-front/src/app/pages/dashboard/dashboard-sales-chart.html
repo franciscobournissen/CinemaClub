@@ -1,0 +1,22 @@
+<div class="card">
+  <h2 class="card-title">Ventas de los últimos 7 días</h2>
+
+  @if (hasDailySales()) {
+    <div class="chart" role="list">
+      @for (d of dailyBars(); track d.date) {
+        <div class="chart-col" role="listitem"
+             [attr.aria-label]="d.label + ': ' + d.ticketsSold + ' entradas, ' + d.money"
+             [title]="d.label + ': ' + d.ticketsSold + ' entradas, ' + d.money">
+          <span class="chart-value">{{ d.ticketsSold }}</span>
+          <div class="chart-track">
+            <div class="chart-bar" [style.height.%]="d.pct"></div>
+          </div>
+          <span class="chart-label">{{ d.label }}</span>
+          <span class="chart-money">{{ d.money }}</span>
+        </div>
+      }
+    </div>
+  } @else {
+    <p class="empty-state">Sin ventas en los últimos 7 días.</p>
+  }
+</div>

@@ -21,190 +21,21 @@
   <div class="dashboard-grid">
     <div class="dashboard-col">
 
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Películas en cartelera</h2>
-          <a class="card-link" routerLink="/admin/peliculas">Ver todas</a>
-        </div>
+      <app-dashboard-movies [movies]="featuredMovies()" [loading]="loading()" [roomsByMovie]="roomsByMovie()" />
 
-        @if (loading()) {
-          <p class="empty-state">Cargando cartelera…</p>
-        } @else {
-          <div class="movie-list">
-            @for (movie of featuredMovies(); track movie.id) {
-              <article class="movie-item">
-                <div class="poster" aria-hidden="true">
-                  <span>{{ movie.title }}</span>
-                </div>
-                <div class="movie-info">
-                  <h3 class="movie-name">{{ movie.title }}</h3>
-                  <p class="movie-genre">{{ genresText(movie) }}</p>
-                  <p class="movie-meta">{{ movie.lengthMin }} min · {{ movie.classification }}</p>
-                  <p class="movie-rooms">{{ roomsText(movie.id) }}</p>
-                </div>
-              </article>
-            } @empty {
-              <p class="empty-state">Todavía no hay películas cargadas.</p>
-            }
-          </div>
-        }
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">Resumen</h2>
-
-        <div class="kpis">
-          <div class="kpi">
-            <span class="kpi-value">
-              @if (summary(); as s) { ${{ s.totalRevenue | number:'1.0-0' }} } @else { — }
-            </span>
-            <span class="kpi-label">Ventas totales</span>
-          </div>
-          <div class="kpi">
-            <span class="kpi-value">
-              @if (summary(); as s) { {{ s.ticketsSold | number:'1.0-0' }} } @else { — }
-            </span>
-            <span class="kpi-label">Entradas vendidas</span>
-          </div>
-          <div class="kpi">
-            <span class="kpi-value">
-              @if (summary(); as s) { {{ s.averageOccupancy | number:'1.0-1' }}% } @else { — }
-            </span>
-            <span class="kpi-label">Ocupación media</span>
-          </div>
-        </div>
-
-        <dl class="summary">
-          <div class="summary-row">
-            <dt>Películas en cartelera</dt>
-            <dd>{{ movies().length }}</dd>
-          </div>
-          <div class="summary-row">
-            <dt>Sesiones próximas</dt>
-            <dd>{{ upcomingFunctions().length }}</dd>
-          </div>
-          <div class="summary-row">
-            <dt>Salas</dt>
-            <dd>{{ rooms().length }}</dd>
-          </div>
-          <div class="summary-row">
-            <dt>Usuarios registrados</dt>
-            <dd>{{ users().length }}</dd>
-          </div>
-          <div class="summary-row">
-            <dt>Próxima sesión</dt>
-            <dd>
-              @if (nextFunction(); as next) {
-                {{ next.startTime | date:'EEE d, HH:mm' }} · {{ next.movie.title }}
-              } @else {
-                —
-              }
-            </dd>
-          </div>
-        </dl>
-      </div>
+      <app-dashboard-summary [summary]="summary()" [moviesCount]="movies().length" [upcomingCount]="upcomingFunctions().length" [roomsCount]="rooms().length" [usersCount]="users().length" [nextFunction]="nextFunction()" />
 
     </div>
 
     <div class="dashboard-col">
 
-      <div class="card">
-        <h2 class="card-title">Próximas funciones</h2>
+      <app-dashboard-upcoming [functions]="upcomingOccupancy()" />
 
-        <ul class="upcoming-list">
-          @for (f of upcomingOccupancy(); track f.functionId) {
-            <li class="upcoming-row">
-              <div class="room-head">
-                <span class="room-name">{{ f.movieTitle }}</span>
-                @if (f.lowSales) {
-                  <span class="badge-low">Poca venta</span>
-                }
-              </div>
-              <span class="room-detail">{{ f.roomName | roomLabel }} · {{ whenText(f.startTime) }}</span>
-              <div class="room-head">
-                <span class="room-detail">{{ f.ticketsSold }}/{{ f.capacity }} vendidas</span>
-                <span class="room-pct">{{ f.occupancy | number:'1.0-1' }}%</span>
-              </div>
-              <div class="bar" role="progressbar" aria-label="Ocupación" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="f.occupancy">
-                <div class="bar-fill" [style.width.%]="f.occupancy"></div>
-              </div>
-            </li>
-          } @empty {
-            <li class="empty-state">No hay funciones próximas.</li>
-          }
-        </ul>
-      </div>
+      <app-dashboard-sales-chart [hasDailySales]="hasDailySales()" [dailyBars]="dailyBars()" />
 
-      <div class="card">
-        <h2 class="card-title">Ventas de los últimos 7 días</h2>
+      <app-dashboard-top-movies [topMovies]="topMovies()" />
 
-        @if (hasDailySales()) {
-          <div class="chart" role="list">
-            @for (d of dailyBars(); track d.date) {
-              <div class="chart-col" role="listitem"
-                   [attr.aria-label]="d.label + ': ' + d.ticketsSold + ' entradas, ' + d.money"
-                   [title]="d.label + ': ' + d.ticketsSold + ' entradas, ' + d.money">
-                <span class="chart-value">{{ d.ticketsSold }}</span>
-                <div class="chart-track">
-                  <div class="chart-bar" [style.height.%]="d.pct"></div>
-                </div>
-                <span class="chart-label">{{ d.label }}</span>
-                <span class="chart-money">{{ d.money }}</span>
-              </div>
-            }
-          </div>
-        } @else {
-          <p class="empty-state">Sin ventas en los últimos 7 días.</p>
-        }
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">Películas más vendidas</h2>
-
-        <ol class="top-list">
-          @for (m of topMovies(); track m.movieId) {
-            <li class="top-row">
-              <span class="top-rank">{{ m.rank }}</span>
-              <div class="top-body">
-                <div class="room-head">
-                  <span class="room-name">{{ m.title }}</span>
-                  <span class="room-pct">{{ m.money }}</span>
-                </div>
-                <span class="room-detail">{{ m.ticketsSold }} {{ m.ticketsSold === 1 ? 'entrada vendida' : 'entradas vendidas' }}</span>
-                <div class="bar" aria-hidden="true">
-                  <div class="bar-fill" [style.width.%]="m.pct"></div>
-                </div>
-              </div>
-            </li>
-          } @empty {
-            <li class="empty-state">Todavía no hay ventas.</li>
-          }
-        </ol>
-      </div>
-
-      <div class="card">
-        <h2 class="card-title">Ocupación de salas</h2>
-
-        <ul class="room-list">
-          @for (r of rooms(); track r.roomId) {
-            <li class="room-row">
-              <div class="room-head">
-                <span class="room-name">{{ r.roomName | roomLabel }}</span>
-                <span class="room-pct">{{ r.occupancy | number:'1.0-1' }}%</span>
-              </div>
-              <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="r.occupancy">
-                <div class="bar-fill" [style.width.%]="r.occupancy"></div>
-              </div>
-              <span class="room-detail">
-                {{ r.ticketsSold }} de {{ r.capacity * r.functions }} asientos ·
-                {{ r.functions }} {{ r.functions === 1 ? 'función' : 'funciones' }}
-              </span>
-            </li>
-          } @empty {
-            <li class="empty-state">No hay salas cargadas.</li>
-          }
-        </ul>
-      </div>
+      <app-dashboard-rooms [rooms]="rooms()" />
 
     </div>
   </div>

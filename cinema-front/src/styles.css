@@ -210,6 +210,26 @@ a {
   box-shadow: var(--shadow-card);
 }
 
+.card-title {
+  margin: 0 0 var(--space-md);
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-primary-dark);
+}
+
+/* Contenedor que da scroll horizontal a tablas anchas en ventanas angostas */
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+/* Editar/Eliminar quedan en una sola línea dentro del área con scroll */
+.table-scroll td.actions {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
 /* Barra con el botón que abre el formulario de alta (admin) */
 .page-actions {
   display: flex;
