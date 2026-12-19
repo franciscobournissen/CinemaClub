@@ -30,6 +30,53 @@ class JwtServiceTest {
     }
 
     @Test
+    void tokenCarriesTheUsersCurrentTokenVersionInTvClaim() {
+        JwtService jwt = new JwtService(SECRET, 60);
+        User u = user(7L, Role.CLIENT);
+        u.setTokenVersion(3);
+
+        String token = jwt.generateToken(u);
+
+        assertEquals(3, jwt.parseClaims(token).orElseThrow().tokenVersion());
+        String payload = new String(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1]));
+        assertTrue(payload.contains("\"tv\":3"), payload);
+    }
+
+    @Test
+    void newUserTokenHasVersionZero() {
+        JwtService jwt = new JwtService(SECRET, 60);
+        TokenClaims claims = jwt.parseClaims(jwt.generateToken(user(7L, Role.CLIENT))).orElseThrow();
+        assertEquals(0, claims.tokenVersion());
+        assertEquals(7L, claims.id());
+        assertEquals("ana@example.com", claims.email());
+        assertEquals(Role.CLIENT, claims.role());
+    }
+
+    @Test
+    void tokenWithoutTvClaimIsTreatedAsVersionZero() {
+        JwtService jwt = new JwtService(SECRET, 60);
+        String legacy = io.jsonwebtoken.Jwts.builder()
+                .subject("7")
+                .claim("email", "ana@example.com")
+                .claim("role", "CLIENT")
+                .issuedAt(new java.util.Date())
+                .expiration(new java.util.Date(System.currentTimeMillis() + 60_000))
+                .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(
+                        SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                .compact();
+
+        assertEquals(0, jwt.parseClaims(legacy).orElseThrow().tokenVersion());
+        assertEquals(7L, jwt.parse(legacy).orElseThrow().id());
+    }
+
+    @Test
+    void parseClaimsRejectsGarbageAndExpired() {
+        assertTrue(new JwtService(SECRET, 60).parseClaims("not-a-jwt").isEmpty());
+        JwtService expired = new JwtService(SECRET, -1);
+        assertTrue(expired.parseClaims(expired.generateToken(user(1L, Role.CLIENT))).isEmpty());
+    }
+
+    @Test
     void expiredTokenIsRejected() {
         JwtService jwt = new JwtService(SECRET, -1);
         String token = jwt.generateToken(user(1L, Role.CLIENT));

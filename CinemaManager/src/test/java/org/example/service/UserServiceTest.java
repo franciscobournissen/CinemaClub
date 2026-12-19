@@ -276,6 +276,18 @@ class UserServiceTest {
     }
 
     @Test
+    void update_raceDetectedOnFlushIsTranslatedTo409() {
+        // update() is transactional: on a managed entity save() does not hit the database, so the unique
+        // violation only surfaces on flush. It must still be translated inside update(), not at commit.
+        User u = existing(5, "a@a.com", Role.CLIENT);
+        when(users.findById(5L)).thenReturn(Optional.of(u));
+        when(users.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        doThrow(new DataIntegrityViolationException("dup")).when(users).flush();
+        assertEquals("Ya existe una cuenta con ese email.", assertThrows(IllegalStateException.class,
+                () -> service.update(5L, new UserUpdateRequest("X", "b@a.com", null, null), 1L)).getMessage());
+    }
+
+    @Test
     void update_cannotChangeOwnRole() {
         User u = existing(1, "a@a.com", Role.ADMIN);
         when(users.findById(1L)).thenReturn(Optional.of(u));
@@ -354,5 +366,58 @@ class UserServiceTest {
         when(users.findById(5L)).thenReturn(Optional.of(u));
         service.update(5L, new UserUpdateRequest("Nombre 5", "a@a.com", Role.CLIENT, null), 1L);
         assertTrue(allLogs().contains("campos cambiados []"), allLogs());
+    }
+
+    // ---- token version ----
+
+    private User saveOf(long id, String email, UserUpdateRequest req) {
+        User u = existing(id, email, Role.CLIENT);
+        u.setTokenVersion(2);
+        when(users.findById(id)).thenReturn(Optional.of(u));
+        return service.update(id, req, 1L).orElseThrow();
+    }
+
+    @Test
+    void update_withNewPasswordBumpsTokenVersionByOne() {
+        User saved = saveOf(5, "a@a.com", new UserUpdateRequest("Nombre 5", "a@a.com", null, "nueva123"));
+        assertEquals(3, saved.getTokenVersion());
+        assertTrue(encoder.matches("nueva123", saved.getPassword()));
+    }
+
+    @Test
+    void update_withoutPasswordKeepsTokenVersion() {
+        User saved = saveOf(5, "a@a.com", new UserUpdateRequest("Otro nombre", "b@b.com", Role.ADMIN, null));
+        assertEquals(2, saved.getTokenVersion());
+        assertEquals("Otro nombre", saved.getName());
+    }
+
+    @Test
+    void update_withEmptyNewPasswordKeepsTokenVersion() {
+        User saved = saveOf(5, "a@a.com", new UserUpdateRequest("Otro", "a@a.com", null, ""));
+        assertEquals(2, saved.getTokenVersion());
+        assertTrue(encoder.matches("vieja123", saved.getPassword()));
+    }
+
+    @Test
+    void update_withInvalidNewPasswordDoesNotBumpNorSave() {
+        User u = existing(5, "a@a.com", Role.CLIENT);
+        u.setTokenVersion(2);
+        when(users.findById(5L)).thenReturn(Optional.of(u));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.update(5L, new UserUpdateRequest("Nombre 5", "a@a.com", null, "123"), 1L));
+        assertEquals(2, u.getTokenVersion());
+        verify(users, never()).save(any(User.class));
+    }
+
+    @Test
+    void create_startsAtTokenVersionZero() {
+        User saved = service.create(new UserCreateRequest("Ana", "ana@x.com", "secreta1", null), 1L);
+        assertEquals(0, saved.getTokenVersion());
+    }
+
+    @Test
+    void update_isTransactional() throws Exception {
+        var m = UserService.class.getMethod("update", Long.class, UserUpdateRequest.class, Long.class);
+        assertNotNull(m.getAnnotation(org.springframework.transaction.annotation.Transactional.class));
     }
 }

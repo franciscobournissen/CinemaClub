@@ -1,5 +1,6 @@
 package org.example.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
@@ -23,6 +24,14 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20, columnDefinition = "varchar(20) default 'CLIENT'")
     private Role role = Role.CLIENT;
+
+    /**
+     * Bumped whenever the password changes; tokens issued with an older value are rejected.
+     * Never serialized nor read from request bodies. The column default lets ddl-auto=update add it to a populated table.
+     */
+    @JsonIgnore
+    @Column(name = "token_version", nullable = false, columnDefinition = "integer not null default 0")
+    private int tokenVersion = 0;
 
     public User() {
     }
@@ -48,4 +57,7 @@ public class User {
 
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
+
+    public int getTokenVersion() { return tokenVersion; }
+    public void setTokenVersion(int tokenVersion) { this.tokenVersion = tokenVersion; }
 }

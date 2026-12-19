@@ -78,6 +78,118 @@ class SecurityRulesTest {
         return "Bearer " + token;
     }
 
+    /** Token issued at tokenVersion tokenVersion while the database row holds dbVersion. */
+    private String bearerVersions(long id, int tokenVersion, int dbVersion) {
+        User claim = new User("U" + id, "u" + id + "@example.com", "hash");
+        claim.setId(id);
+        claim.setRole(Role.ADMIN);
+        claim.setTokenVersion(tokenVersion);
+        User db = new User("U" + id, "u" + id + "@example.com", "hash");
+        db.setId(id);
+        db.setRole(Role.ADMIN);
+        db.setTokenVersion(dbVersion);
+        when(userRepository.findById(id)).thenReturn(Optional.of(db));
+        return "Bearer " + jwt.generateToken(claim);
+    }
+
+    /** Pre-deploy token (no tv claim) for a user whose database row holds dbVersion. */
+    private String legacyBearer(long id, int dbVersion) {
+        String token = io.jsonwebtoken.Jwts.builder()
+                .subject(String.valueOf(id))
+                .claim("email", "u" + id + "@example.com")
+                .claim("role", "ADMIN")
+                .issuedAt(new java.util.Date())
+                .expiration(new java.util.Date(System.currentTimeMillis() + 60_000))
+                .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(
+                        "test-secret-test-secret-test-secret-123456".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                .compact();
+        User db = new User("U" + id, "u" + id + "@example.com", "hash");
+        db.setId(id);
+        db.setRole(Role.ADMIN);
+        db.setTokenVersion(dbVersion);
+        when(userRepository.findById(id)).thenReturn(Optional.of(db));
+        return "Bearer " + token;
+    }
+
+    // ---- token version (invalidation on password change) ----
+
+    @Test
+    void matchingTokenVersionIs200() throws Exception {
+        when(userService.findAll()).thenReturn(List.of());
+        mvc.perform(get("/api/users").header("Authorization", bearerVersions(1, 4, 4)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void staleTokenVersionIs401OnProtectedEndpoints() throws Exception {
+        when(userService.findAll()).thenReturn(List.of());
+        String stale = bearerVersions(1, 0, 1);
+        mvc.perform(get("/api/users").header("Authorization", stale)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/functions/1/occupied-seats").header("Authorization", stale))
+                .andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(userService);
+    }
+
+    @Test
+    void tokenFromTheFutureVersionIsAlsoRejected() throws Exception {
+        mvc.perform(get("/api/users").header("Authorization", bearerVersions(1, 5, 2)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenWithoutTvIsAcceptedWhenDbVersionIsZeroAndRejectedWhenGreater() throws Exception {
+        when(userService.findAll()).thenReturn(List.of());
+        mvc.perform(get("/api/users").header("Authorization", legacyBearer(1, 0))).andExpect(status().isOk());
+        mvc.perform(get("/api/users").header("Authorization", legacyBearer(1, 1))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void passwordChangeOfOneUserDoesNotAffectAnotherUsersToken() throws Exception {
+        when(userService.findAll()).thenReturn(List.of());
+        String changedUser = bearerVersions(1, 0, 1);
+        String otherUser = bearerVersions(2, 0, 0);
+        mvc.perform(get("/api/users").header("Authorization", changedUser)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/users").header("Authorization", otherUser)).andExpect(status().isOk());
+    }
+
+    @Test
+    void tokenIssuedAfterTheChangeWorks() throws Exception {
+        when(userService.findAll()).thenReturn(List.of());
+        mvc.perform(get("/api/users").header("Authorization", bearerVersions(1, 1, 1))).andExpect(status().isOk());
+    }
+
+    @Test
+    void tokenVersionIsNeverSerializedNorSettableFromBody() throws Exception {
+        User u = new User("Ana", "ana@example.com", "super-secret-hash");
+        u.setRole(Role.CLIENT);
+        u.setTokenVersion(9);
+        when(userService.findAll()).thenReturn(List.of(u));
+        when(userService.create(any(), eq(1L))).thenReturn(u);
+        when(userService.update(eq(5L), any(), eq(1L))).thenReturn(Optional.of(u));
+        String admin = bearer(1, Role.ADMIN);
+
+        for (var res : List.of(
+                mvc.perform(get("/api/users").header("Authorization", admin)).andReturn(),
+                mvc.perform(post("/api/users").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Ana\",\"email\":\"ana@example.com\",\"password\":\"secreta1\",\"tokenVersion\":5}")).andReturn(),
+                mvc.perform(put("/api/users/5").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Ana\",\"email\":\"ana@example.com\",\"token_version\":5}")).andReturn())) {
+            String body = res.getResponse().getContentAsString();
+            org.junit.jupiter.api.Assertions.assertEquals(200, res.getResponse().getStatus());
+            org.junit.jupiter.api.Assertions.assertFalse(body.contains("tokenVersion"), body);
+            org.junit.jupiter.api.Assertions.assertFalse(body.contains("token_version"), body);
+            org.junit.jupiter.api.Assertions.assertFalse(body.contains("super-secret-hash"), body);
+        }
+    }
+
+    @Test
+    void userEntityIgnoresTokenVersionWhenDeserialized() throws Exception {
+        User parsed = new com.fasterxml.jackson.databind.ObjectMapper()
+                .configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+                .readValue("{\"name\":\"A\",\"tokenVersion\":7}", User.class);
+        org.junit.jupiter.api.Assertions.assertEquals(0, parsed.getTokenVersion());
+    }
+
     // ---- public ----
 
     @Test
