@@ -2,27 +2,56 @@
   <a class="skip-link" href="#contenido-principal">Saltar al contenido</a>
   <header class="topbar">
     <a class="brand" routerLink="/">
-      <img src="/logo-mark.png" alt="" width="36" height="36">
+      <img src="/logo-mark.png" alt="" width="32" height="32">
       <span class="brand-text">Cine Astral</span>
     </a>
 
     <nav class="topnav" aria-label="Navegación principal">
-      <a class="topnav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Cartelera</a>
-      <a class="topnav-link" routerLink="/tickets" routerLinkActive="active">Comprar entradas</a>
-      <a class="topnav-link topnav-icon-link" routerLink="/mis-tickets" routerLinkActive="active">
+      <a class="topnav-link" routerLink="/" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 10h18v10H3z"/>
+          <path d="M3 10l2.5-5 4 .8L7 10M10.5 5.8l4 .8L12 10M15.5 6.6l4 .8L17 10"/>
+        </svg>
+        <span class="nav-label">Cartelera</span>
+      </a>
+      <a class="topnav-link" routerLink="/tickets" routerLinkActive="active" ariaCurrentWhenActive="page">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 9a2 2 0 0 0 0 6v3h18v-3a2 2 0 0 1 0-6V6H3z"/>
           <path d="M14 6v12" stroke-dasharray="2 3"/>
         </svg>
-        Mis tickets
+        <span class="nav-label"><span class="nav-label-long">Comprar entradas</span><span class="nav-label-short">Entradas</span></span>
       </a>
-      @if (auth.isAdmin()) {
-        <a class="topnav-link" routerLink="/admin">Panel de administración</a>
+      <a class="topnav-link" routerLink="/mis-tickets" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/>
+          <path d="M9 10l2 2 4-4"/>
+        </svg>
+        <span class="nav-label">Mis tickets</span>
+      </a>
+      @if (auth.user()) {
+        <a class="topnav-link topnav-account" routerLink="/cuenta" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4 21a8 8 0 0 1 16 0"/>
+          </svg>
+          <span class="nav-label">Cuenta</span>
+        </a>
+      } @else {
+        <a class="topnav-link topnav-account" routerLink="/login" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4 21a8 8 0 0 1 16 0"/>
+          </svg>
+          <span class="nav-label">Ingresar</span>
+        </a>
       }
     </nav>
 
     <div class="topbar-right">
       @if (auth.user(); as user) {
+        @if (auth.isAdmin()) {
+          <a class="topnav-link admin-link" routerLink="/admin">Panel de administración</a>
+        }
         <div class="user-chip">
           <span class="user-avatar" aria-hidden="true">{{ user.name.charAt(0).toUpperCase() }}</span>
           <span class="user-name">{{ user.name }}</span>

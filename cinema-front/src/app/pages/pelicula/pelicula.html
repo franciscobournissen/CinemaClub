@@ -1,0 +1,82 @@
+@if (movieState() === 'not-found') {
+  <section class="not-found">
+    <h1>No encontramos esa película</h1>
+    <p class="not-found-text">Puede que ya no esté en cartelera o que el enlace sea incorrecto.</p>
+    <a class="btn btn-primary" routerLink="/">Volver a la cartelera</a>
+  </section>
+} @else {
+  <a class="back-link" routerLink="/">← Cartelera</a>
+
+  @if (movie(); as m) {
+    <div class="layout">
+      <header class="hero">
+        <app-poster [url]="m.posterUrl" [title]="m.title" size="xl" />
+        <div class="hero-info">
+          <h1 class="title">{{ m.title }}</h1>
+          <p class="meta">
+            @if (genresText(m)) {
+              <span>{{ genresText(m) }}</span>
+            }
+            @if (durationText(m.lengthMin)) {
+              <span class="duration">{{ durationText(m.lengthMin) }}</span>
+            }
+            @if (m.classification) {
+              <span class="badge">{{ m.classification }}</span>
+            }
+          </p>
+        </div>
+      </header>
+
+      <div class="content">
+        @if (m.description) {
+          <p class="description">{{ m.description }}</p>
+        }
+
+        <section class="functions" aria-labelledby="funciones-title">
+          <h2 id="funciones-title" class="section-title">Funciones</h2>
+
+          @switch (functionsState()) {
+            @case ('loading') {
+              <p class="empty-state" role="status">Buscando funciones…</p>
+            }
+            @case ('error') {
+              <div class="alert alert-error">
+                <p class="alert-text">No pudimos cargar las funciones. Intentá de nuevo.</p>
+                <button type="button" class="btn btn-secondary" (click)="retryFunctions()">Reintentar</button>
+              </div>
+            }
+            @default {
+              @for (group of groups(); track group.key; let i = $index) {
+                <section class="day" [attr.aria-labelledby]="'dia-' + i">
+                  <h3 class="day-title" [id]="'dia-' + i">{{ group.label }}</h3>
+                  <ul class="function-list">
+                    @for (f of group.functions; track f.id) {
+                      <li>
+                        <a class="function-chip" routerLink="/tickets" [queryParams]="{ functionId: f.id }"
+                           [attr.aria-label]="'Función ' + group.spokenLabel + ' a las ' + timeText(f.startTime) + ' en ' + (f.room.name | roomLabel) + ', ' + (f.price | price) + '. Comprar entradas.'">
+                          <span class="chip-time">{{ timeText(f.startTime) }}</span>
+                          <span class="chip-room">{{ f.room.name | roomLabel }}</span>
+                          <span class="chip-price">{{ f.price | price }}</span>
+                        </a>
+                      </li>
+                    }
+                  </ul>
+                </section>
+              } @empty {
+                <div class="card empty-functions">
+                  <p>Todavía no hay funciones programadas para esta película.</p>
+                  <a class="btn btn-secondary" routerLink="/">Ver otras películas</a>
+                </div>
+              }
+            }
+          }
+        </section>
+      </div>
+    </div>
+  } @else {
+    <div class="layout hero-skeleton" role="status">
+      <span class="skeleton-poster" aria-hidden="true"></span>
+      <p class="skeleton-text">Cargando película…</p>
+    </div>
+  }
+}

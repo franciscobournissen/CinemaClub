@@ -1,0 +1,20 @@
+<h1 class="page-title">Tu cuenta</h1>
+
+@if (auth.user(); as user) {
+  <section class="card account-card" aria-label="Datos de la cuenta">
+    <div class="account-profile">
+      <span class="user-avatar" aria-hidden="true">{{ user.name.charAt(0).toUpperCase() }}</span>
+      <div class="account-data">
+        <p class="account-name">{{ user.name }}</p>
+        <p class="account-email">{{ user.email }}</p>
+        <p class="account-role">{{ user.role === 'ADMIN' ? 'Administrador' : 'Cliente' }}</p>
+      </div>
+    </div>
+    <div class="account-actions">
+      @if (auth.isAdmin()) {
+        <a class="btn btn-secondary" routerLink="/admin">Panel de administración</a>
+      }
+      <button type="button" class="btn btn-primary" (click)="auth.logout()">Salir</button>
+    </div>
+  </section>
+}

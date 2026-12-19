@@ -1,18 +1,23 @@
+/* Mobile-first: base = phone, desktop from 768px (see styles.css for the breakpoint convention) */
 .shell {
+  --tabbar-height: 56px;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
 
+/* No backdrop-filter / transform / filter here: it would become the containing block of the fixed nav */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  min-height: 56px;
   background-color: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text);
-  padding: var(--space-md) var(--space-lg);
+  padding: var(--space-sm) var(--space-md);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: var(--space-md);
 }
 
@@ -20,6 +25,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  min-width: 0;
   color: var(--color-accent);
   text-decoration: none;
 }
@@ -36,38 +42,67 @@
   letter-spacing: 0.01em;
 }
 
+/* Phone: bottom tab bar */
 .topnav {
-  display: flex;
-  gap: var(--space-md);
-  flex: 1;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background-color: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .topnav-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: var(--tabbar-height);
+  padding: var(--space-xs);
   color: var(--color-text-muted);
   text-decoration: none;
+  font-size: var(--text-xs);
   font-weight: 600;
-  padding: var(--space-xs) var(--space-sm);
-  border-radius: var(--radius-sm);
+  line-height: var(--leading-snug);
+  text-align: center;
 }
 
-.topnav-link:hover,
-.topnav-link.active {
-  color: var(--color-accent);
+.topnav-link .nav-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.topnav-link .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.topnav-link:hover {
+  color: var(--color-accent-hover);
   background-color: var(--color-surface-raised);
 }
 
 .topnav-link.active {
-  box-shadow: inset 0 -2px 0 var(--color-accent);
+  color: var(--color-accent);
+  box-shadow: inset 0 2px 0 var(--color-accent);
+}
+
+/* Inset ring so the fixed bar and the grid cells never clip it */
+.topnav-link:focus-visible {
+  outline-offset: -3px;
+}
+
+.nav-label-long {
+  display: none;
 }
 
 .topbar-right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.topbar-right .btn {
-  text-decoration: none;
+  display: none;
 }
 
 .user-chip {
@@ -95,26 +130,83 @@
   width: 100%;
   max-width: 1320px;
   margin: 0 auto;
-  padding: var(--space-lg);
+  padding: var(--space-md);
 }
 
-.topnav-icon-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
-
-.topnav-icon-link .icon {
-  width: 18px;
-  height: 18px;
-}
-
+/* Keep the footer clear of the fixed tab bar */
 .footer {
   padding: var(--space-md) var(--space-lg);
+  padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-md));
   text-align: center;
   font-size: var(--text-sm);
 }
 
 .footer-link {
   color: var(--color-text-muted);
+}
+
+@media (min-width: 768px) {
+  .topbar {
+    flex-wrap: wrap;
+    padding: var(--space-md) var(--space-lg);
+  }
+
+  .topnav {
+    position: static;
+    display: flex;
+    flex: none;
+    gap: var(--space-md);
+    background: none;
+    border-top: 0;
+    padding-bottom: 0;
+  }
+
+  .topnav-link {
+    flex-direction: row;
+    gap: var(--space-xs);
+    white-space: nowrap;
+    min-height: 44px;
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-base);
+  }
+
+  .topnav-link.active {
+    box-shadow: inset 0 -2px 0 var(--color-accent);
+  }
+
+  .topnav-link:focus-visible {
+    outline-offset: 2px;
+  }
+  .topnav-link .icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .topnav-account {
+    display: none;
+  }
+
+  .nav-label-long {
+    display: inline;
+  }
+
+  .nav-label-short {
+    display: none;
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-left: auto;
+  }
+
+  .shell-main {
+    padding: var(--space-lg);
+  }
+
+  .footer {
+    padding: var(--space-md) var(--space-lg);
+  }
 }
