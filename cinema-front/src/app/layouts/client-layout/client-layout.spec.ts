@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { ClientLayoutComponent } from './client-layout';
 import { SESSION_KEY } from '../../services/auth.service';
 
-function render(role: 'ADMIN' | 'CLIENT' | null): HTMLElement {
+function setup(role: 'ADMIN' | 'CLIENT' | null) {
   localStorage.clear();
   if (role) {
     localStorage.setItem(SESSION_KEY, JSON.stringify(
@@ -14,11 +14,23 @@ function render(role: 'ADMIN' | 'CLIENT' | null): HTMLElement {
   }
   TestBed.configureTestingModule({
     imports: [ClientLayoutComponent],
-    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting()]
   });
   const fixture = TestBed.createComponent(ClientLayoutComponent);
   fixture.detectChanges();
-  return fixture.nativeElement as HTMLElement;
+  return fixture;
+}
+
+function render(role: 'ADMIN' | 'CLIENT' | null): HTMLElement {
+  return setup(role).nativeElement as HTMLElement;
+}
+
+function navLinks(el: HTMLElement): HTMLAnchorElement[] {
+  return Array.from(el.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Navegación principal"] a'));
+}
+
+function iconSignature(a: Element): string {
+  return Array.from(a.querySelectorAll('svg.icon *')).map(n => n.outerHTML).join('');
 }
 
 describe('ClientLayoutComponent', () => {
@@ -32,26 +44,66 @@ describe('ClientLayoutComponent', () => {
 
   it('shows the session name and no admin link for a client', () => {
     const el = render('CLIENT');
-    expect(el.textContent).toContain('Ana');
+    expect(el.querySelector('.topbar-right')!.textContent).toContain('Ana');
     expect(el.textContent).toContain('Salir');
     expect(el.textContent).not.toContain('Panel de administración');
   });
 
-  it('shows the admin link for an admin', () => {
-    expect(render('ADMIN').textContent).toContain('Panel de administración');
+  it('shows the admin link in .topbar-right and not in the nav for an admin', () => {
+    const el = render('ADMIN');
+    const link = Array.from(el.querySelectorAll('.topbar-right a')).find(a => a.textContent!.includes('Panel de administración'))!;
+    expect(link.getAttribute('href')).toBe('/admin');
+    expect(el.querySelector('nav')!.textContent).not.toContain('Panel de administración');
+    expect(el.querySelector('nav a[href="/admin"]')).toBeNull();
   });
 
-  it.each([null, 'CLIENT'] as const)('always shows the «Mis tickets» link (%s)', role => {
+  it.each([null, 'CLIENT', 'ADMIN'] as const)('has a single nav with 4 items and distinct icons (%s)', role => {
     const el = render(role);
-    const link = Array.from(el.querySelectorAll('a.topnav-link')).find(a => a.textContent!.includes('Mis tickets'))!;
-    expect(link.getAttribute('href')).toBe('/mis-tickets');
-    expect(link.querySelector('svg.icon')).not.toBeNull();
+    expect(el.querySelectorAll('nav').length).toBe(1);
+    const links = navLinks(el);
+    expect(links.length).toBe(4);
+    for (const a of links) {
+      const svg = a.querySelector('svg.icon')!;
+      expect(svg.getAttribute('aria-hidden')).toBe('true');
+      expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+    }
+    expect(new Set(links.map(iconSignature)).size).toBe(4);
   });
 
-  it('keeps Cartelera and Comprar entradas links', () => {
-    const el = render(null);
-    const hrefs = Array.from(el.querySelectorAll('a.topnav-link')).map(a => a.getAttribute('href'));
-    expect(hrefs).toEqual(expect.arrayContaining(['/', '/tickets', '/mis-tickets']));
+  it('lists Cartelera, tickets and Mis tickets hrefs in order', () => {
+    const links = navLinks(render(null));
+    expect(links.slice(0, 3).map(a => a.getAttribute('href'))).toEqual(['/', '/tickets', '/mis-tickets']);
+    expect(links[0].textContent).toContain('Cartelera');
+    expect(links[2].textContent).toContain('Mis tickets');
+  });
+
+  it('gives the tickets item both long and short labels', () => {
+    const link = navLinks(render(null))[1];
+    expect(link.querySelector('.nav-label-long')!.textContent).toBe('Comprar entradas');
+    expect(link.querySelector('.nav-label-short')!.textContent).toBe('Entradas');
+  });
+
+  it.each(['CLIENT', 'ADMIN'] as const)('has «Cuenta» → /cuenta as the 4th item when logged in (%s)', role => {
+    const link = navLinks(render(role))[3];
+    expect(link.textContent!.trim()).toBe('Cuenta');
+    expect(link.getAttribute('href')).toBe('/cuenta');
+  });
+
+  it('has «Ingresar» → /login as the 4th item when logged out', () => {
+    const link = navLinks(render(null))[3];
+    expect(link.textContent!.trim()).toBe('Ingresar');
+    expect(link.getAttribute('href')).toBe('/login');
+  });
+
+  it('sets aria-current="page" only on the active item', async () => {
+    const fixture = setup('CLIENT');
+    await TestBed.inject(Router).navigateByUrl('/mis-tickets');
+    fixture.detectChanges();
+    const links = navLinks(fixture.nativeElement);
+    expect(links.map(a => a.getAttribute('aria-current'))).toEqual([null, null, 'page', null]);
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    expect(navLinks(fixture.nativeElement).map(a => a.getAttribute('aria-current'))).toEqual(['page', null, null, null]);
   });
 
   it.each([null, 'ADMIN'] as const)('shows a footer link to /creditos (%s)', role => {
@@ -82,8 +134,8 @@ describe('ClientLayoutComponent brand logo', () => {
     const img = brand.querySelector('img')!;
     expect(img.getAttribute('src')).toBe('/logo-mark.png');
     expect(img.getAttribute('alt')).toBe('');
-    expect(img.getAttribute('width')).toBe('36');
-    expect(img.getAttribute('height')).toBe('36');
+    expect(img.getAttribute('width')).toBe('32');
+    expect(img.getAttribute('height')).toBe('32');
     expect(brand.textContent).toContain('Cine Astral');
   });
 });

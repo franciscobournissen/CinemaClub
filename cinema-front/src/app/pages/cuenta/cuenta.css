@@ -1,0 +1,58 @@
+.account-card {
+  max-width: 480px;
+  margin-top: var(--space-lg);
+}
+
+.account-profile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.user-avatar {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.account-data {
+  min-width: 0;
+}
+
+.account-data p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-name {
+  font-weight: 700;
+  font-size: var(--text-lg);
+}
+
+.account-email {
+  color: var(--color-text-muted);
+}
+
+.account-role {
+  margin-top: var(--space-xs) !important;
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+}
