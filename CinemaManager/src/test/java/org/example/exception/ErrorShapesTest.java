@@ -44,6 +44,7 @@ class ErrorShapesTest {
     @MockBean MovieService movieService;
     @MockBean CinemaFunctionService functionService;
     @MockBean TicketService ticketService;
+    @MockBean TicketPurchaseService ticketPurchaseService;
     @MockBean CinemaRoomRepository roomRepository;
     @MockBean RoomService roomService;
 

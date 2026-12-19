@@ -11,7 +11,7 @@ import { OccupiedSeat } from '../../models/ticket.model';
 import { NOW } from '../../utils/function-time';
 
 const room = { id: 1, name: 'A', totalRows: 3, totalCols: 3 };
-const fn = (id: number) => ({ id, room, movie: { title: 'M' }, startTime: '2030-01-01T10:00:00' });
+const fn = (id: number) => ({ id, room, movie: { title: 'M' }, startTime: '2030-01-01T10:00:00', price: 3500 });
 
 const NOW_ISO = '2030-01-01T09:00:00';
 const pastFn = (id: number) => ({ ...fn(id), startTime: '2029-12-31T20:00:00' });
@@ -24,7 +24,7 @@ function setup(opts: { list?: () => unknown[]; functionId?: string } = {}) {
     seats.set(id, [...(seats.get(id) ?? []), s]);
     return s;
   });
-  const buyTicket = vi.fn();
+  const buyTickets = vi.fn();
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -34,12 +34,12 @@ function setup(opts: { list?: () => unknown[]; functionId?: string } = {}) {
         : []),
       { provide: FunctionService, useValue: { getAllFunctions: () => of(list()), getOccupiedSeats } },
       { provide: AuthService, useValue: { user: () => ({ userId: 9, name: 'Ana' }) } },
-      { provide: TicketService, useValue: { getTicketsByUser: () => of([]), buyTicket } }
+      { provide: TicketService, useValue: { buyTickets } }
     ]
   });
   const fixture = TestBed.createComponent(TicketsComponent);
   fixture.detectChanges();
-  return { cmp: fixture.componentInstance, fixture, seats, getOccupiedSeats, buyTicket };
+  return { cmp: fixture.componentInstance, fixture, seats, getOccupiedSeats, buyTickets };
 }
 
 describe('TicketsComponent occupied seats', () => {
@@ -64,22 +64,25 @@ describe('TicketsComponent occupied seats', () => {
     expect(cmp.isOccupied(1, 1)).toBe(false);
   });
 
-  it('re-fetches and clears the selection after a 409', () => {
-    const { cmp, seats, getOccupiedSeats, buyTicket } = setup();
+  it('re-fetches after a "¡Bloqueado!" 409 and drops only the now-occupied seats', () => {
+    const { cmp, seats, getOccupiedSeats, buyTickets } = setup();
     cmp.selectFunction(1);
     seats.get(1)![0].next([]);
-    cmp.selectSeat(2, 2);
+    cmp.toggleSeat(2, 2);
+    cmp.toggleSeat(1, 1);
     const text = '¡Bloqueado! El asiento Fila 2 Columna 2 ya está ocupado para esta función.';
-    buyTicket.mockReturnValue(new Subject().asObservable());
     const err$ = new Subject<never>();
-    buyTicket.mockReturnValue(err$);
+    buyTickets.mockReturnValue(err$);
     cmp.confirmPurchase();
     err$.error(new HttpErrorResponse({ status: 409, error: { error: text, status: 409, timestamp: 't' } }));
     expect(getOccupiedSeats).toHaveBeenCalledTimes(2);
-    expect(cmp.selectedSeat()).toBeNull();
+    expect(cmp.buying()).toBe(false);
     expect(cmp.message()).toEqual({ type: 'error', text });
     seats.get(1)![1].next([{ rowNumber: 2, colNumber: 2 }]);
     expect(cmp.isOccupied(2, 2)).toBe(true);
+    expect(cmp.isSelected(2, 2)).toBe(false);
+    expect(cmp.isSelected(1, 1)).toBe(true);
+    expect(cmp.selectedCount()).toBe(1);
   });
 
   it('lists only upcoming functions', () => {
@@ -104,30 +107,30 @@ describe('TicketsComponent occupied seats', () => {
 
   it('handles a "ya comenzó" 409: shows the message and drops the function', () => {
     let current = [fn(1), fn(2)];
-    const { cmp, seats, getOccupiedSeats, buyTicket } = setup({ list: () => current });
+    const { cmp, seats, getOccupiedSeats, buyTickets } = setup({ list: () => current });
     cmp.selectFunction(1);
     seats.get(1)![0].next([]);
-    cmp.selectSeat(1, 1);
+    cmp.toggleSeat(1, 1);
     const text = 'La función de «M» ya comenzó (01/01 10:00); no se pueden comprar entradas.';
     const err$ = new Subject<never>();
-    buyTicket.mockReturnValue(err$);
+    buyTickets.mockReturnValue(err$);
     current = [fn(2)];
     cmp.confirmPurchase();
     err$.error(new HttpErrorResponse({ status: 409, error: { error: text, status: 409, timestamp: 't' } }));
     expect(cmp.message()).toEqual({ type: 'error', text });
     expect(cmp.functions().map(f => f.id)).toEqual([2]);
     expect(cmp.selectedFunctionId()).toBeNull();
-    expect(cmp.selectedSeat()).toBeNull();
+    expect(cmp.selectedCount()).toBe(0);
     expect(getOccupiedSeats).toHaveBeenCalledTimes(1);
   });
 
   it('shows the backend message on 400', () => {
-    const { cmp, seats, buyTicket } = setup();
+    const { cmp, seats, buyTickets } = setup();
     cmp.selectFunction(1);
     seats.get(1)![0].next([]);
-    cmp.selectSeat(1, 1);
+    cmp.toggleSeat(1, 1);
     const err$ = new Subject<never>();
-    buyTicket.mockReturnValue(err$);
+    buyTickets.mockReturnValue(err$);
     cmp.confirmPurchase();
     err$.error(new HttpErrorResponse({ status: 400, error: { error: 'No existe', status: 400, timestamp: 't' } }));
     expect(cmp.message()).toEqual({ type: 'error', text: 'No existe' });
@@ -139,7 +142,7 @@ describe('TicketsComponent occupied seats', () => {
     cmp.selectFunction(1);
     seats.get(1)![0].error(new HttpErrorResponse({ status: 500 }));
     expect(cmp.occupiedSeatsError()).toBe(true);
-    cmp.selectSeat(1, 1);
+    cmp.toggleSeat(1, 1);
     expect(cmp.isSelected(1, 1)).toBe(true);
   });
 
@@ -167,15 +170,15 @@ describe('TicketsComponent occupied seats', () => {
   });
 
   it('confirmPurchase is a no-op while a purchase is in flight', () => {
-    const { cmp, seats, buyTicket } = setup();
+    const { cmp, seats, buyTickets } = setup();
     cmp.selectFunction(1);
     seats.get(1)![0].next([]);
-    cmp.selectSeat(1, 1);
-    buyTicket.mockReturnValue(new Subject());
+    cmp.toggleSeat(1, 1);
+    buyTickets.mockReturnValue(new Subject());
     cmp.confirmPurchase();
     cmp.confirmPurchase();
     expect(cmp.buying()).toBe(true);
-    expect(buyTicket).toHaveBeenCalledTimes(1);
+    expect(buyTickets).toHaveBeenCalledTimes(1);
   });
 
   it('stops reacting to query params after destroy', () => {
@@ -187,7 +190,7 @@ describe('TicketsComponent occupied seats', () => {
         { provide: ActivatedRoute, useValue: { queryParamMap: params } },
         { provide: FunctionService, useValue: { getAllFunctions: () => of([fn(1)]), getOccupiedSeats: () => new Subject() } },
         { provide: AuthService, useValue: { user: () => null } },
-        { provide: TicketService, useValue: { getTicketsByUser: () => of([]), buyTicket: vi.fn() } }
+        { provide: TicketService, useValue: { buyTickets: vi.fn() } }
       ]
     });
     const fixture = TestBed.createComponent(TicketsComponent);
@@ -208,7 +211,7 @@ describe('TicketsComponent DOM', () => {
     fixture.detectChanges();
     const b = buttons(fixture.nativeElement);
     expect(b).toHaveLength(9);
-    expect(b.filter(x => x.disabled).map(x => x.textContent!.trim())).toEqual(['1-2']);
+    expect(b.filter(x => x.disabled).map(x => x.getAttribute('aria-label'))).toEqual(['Fila 1, asiento 2, ocupado']);
   });
 
   it('renders the "ya comenzó" notice for a past functionId', () => {
@@ -238,7 +241,7 @@ describe('TicketsComponent disabled seats', () => {
     expect(off.classList).toContain('seat-off');
     expect(off.classList).not.toContain('seat-taken');
     expect(off.getAttribute('title')).toBe('Fuera de servicio');
-    expect(off.getAttribute('aria-label')).toBe('Fila 1, Butaca 2, fuera de servicio');
+    expect(off.getAttribute('aria-label')).toBe('Fila 1, asiento 2, fuera de servicio');
     expect(all[4].classList).toContain('seat-taken');
     expect(all[4].classList).not.toContain('seat-off');
     expect(all[0].disabled).toBe(false);
@@ -246,30 +249,246 @@ describe('TicketsComponent disabled seats', () => {
   });
 
   it('cannot select a disabled seat but can select others, and never buys a disabled one', () => {
-    const { cmp, fixture, buyTicket } = setup({ list });
+    const { cmp, fixture, buyTickets } = setup({ list });
     cmp.selectFunction(1);
     fixture.detectChanges();
     const all = btns(fixture.nativeElement as HTMLElement);
     all[1].click();
     fixture.detectChanges();
-    expect(cmp.selectedSeat()).toBeNull();
+    expect(cmp.selectedCount()).toBe(0);
     all[0].click();
     fixture.detectChanges();
-    expect(cmp.selectedSeat()).toEqual({ row: 1, col: 1 });
-    cmp.selectSeat(1, 2);
-    expect(cmp.selectedSeat()).toEqual({ row: 1, col: 1 });
-    expect(buyTicket).not.toHaveBeenCalled();
+    expect(cmp.selectedSeats()).toEqual([{ row: 1, col: 1 }]);
+    cmp.toggleSeat(1, 2);
+    expect(cmp.selectedSeats()).toEqual([{ row: 1, col: 1 }]);
+    expect(buyTickets).not.toHaveBeenCalled();
   });
 
   it('shows the backend "fuera de servicio" 400 like other errors', () => {
     const msg = 'La butaca Fila 1 Columna 2 está fuera de servicio.';
-    const { cmp, fixture, buyTicket } = setup({ list });
-    buyTicket.mockReturnValue({ subscribe: (o: { error: (e: unknown) => void }) => o.error(new HttpErrorResponse({ status: 400, error: { error: msg } })) });
+    const { cmp, fixture, buyTickets } = setup({ list });
+    buyTickets.mockReturnValue({ subscribe: (o: { error: (e: unknown) => void }) => o.error(new HttpErrorResponse({ status: 400, error: { error: msg } })) });
     cmp.selectFunction(1);
-    cmp.selectSeat(1, 1);
+    cmp.toggleSeat(1, 1);
     cmp.confirmPurchase();
     fixture.detectChanges();
     expect(cmp.message()).toEqual({ type: 'error', text: msg });
     expect(cmp.buying()).toBe(false);
+  });
+});
+
+describe('TicketsComponent multi-seat selection', () => {
+  const ready = (opts: Parameters<typeof setup>[0] = {}) => {
+    const t = setup(opts);
+    t.cmp.selectFunction(1);
+    t.seats.get(1)![0].next([{ rowNumber: 3, colNumber: 3 }]);
+    t.fixture.detectChanges();
+    return t;
+  };
+  const el = (f: { nativeElement: unknown }) => f.nativeElement as HTMLElement;
+  const buyBtn = (f: { nativeElement: unknown }) => el(f).querySelector<HTMLButtonElement>('.buy-btn')!;
+  const chips = (f: { nativeElement: unknown }) =>
+    Array.from(el(f).querySelectorAll('.seat-chip')).map(c => c.textContent!.replace('×', '').trim());
+
+  it('toggles a free seat on and off', () => {
+    const { cmp } = ready();
+    cmp.toggleSeat(1, 1);
+    expect(cmp.isSelected(1, 1)).toBe(true);
+    cmp.toggleSeat(1, 1);
+    expect(cmp.isSelected(1, 1)).toBe(false);
+    expect(cmp.selectedCount()).toBe(0);
+  });
+
+  it('does not select occupied seats', () => {
+    const { cmp } = ready();
+    cmp.toggleSeat(3, 3);
+    expect(cmp.selectedCount()).toBe(0);
+  });
+
+  it('supports several seats and orders them by row then col', () => {
+    const { cmp, fixture } = ready();
+    cmp.toggleSeat(2, 1);
+    cmp.toggleSeat(1, 3);
+    cmp.toggleSeat(1, 2);
+    expect(cmp.selectedSeats()).toEqual([{ row: 1, col: 2 }, { row: 1, col: 3 }, { row: 2, col: 1 }]);
+    fixture.detectChanges();
+    expect(chips(fixture)).toEqual(['Fila 1 · Asiento 2', 'Fila 1 · Asiento 3', 'Fila 2 · Asiento 1']);
+  });
+
+  it('updates the subtotal live: 1, 2, 3 seats, deselect and clear', () => {
+    const { cmp, fixture } = ready();
+    const subtotal = () => el(fixture).querySelector('.summary-subtotal')!.textContent!.trim();
+    expect(subtotal()).toContain('$0');
+    cmp.toggleSeat(1, 1); fixture.detectChanges();
+    expect(subtotal()).toContain('$3.500');
+    cmp.toggleSeat(1, 2); fixture.detectChanges();
+    expect(subtotal()).toContain('$7.000');
+    cmp.toggleSeat(1, 3); fixture.detectChanges();
+    expect(subtotal()).toContain('$10.500');
+    expect(cmp.subtotal()).toBe(10500);
+    cmp.toggleSeat(1, 2); fixture.detectChanges();
+    expect(subtotal()).toContain('$7.000');
+    cmp.clearSelection(); fixture.detectChanges();
+    expect(subtotal()).toContain('$0');
+    expect(cmp.selectedCount()).toBe(0);
+  });
+
+  it('shows the price per ticket and the empty state', () => {
+    const { fixture } = ready();
+    expect(el(fixture).textContent).toContain('Elegí una o más butacas.');
+    expect(el(fixture).querySelector('.summary-price')!.textContent).toContain('$3.500');
+  });
+
+  it('button label is singular/plural and disabled when empty or buying', () => {
+    const { cmp, fixture, buyTickets } = ready();
+    expect(buyBtn(fixture).disabled).toBe(true);
+    expect(buyBtn(fixture).textContent!.trim()).toBe('Elegí tus butacas');
+    cmp.toggleSeat(1, 1); fixture.detectChanges();
+    expect(buyBtn(fixture).textContent!.trim()).toBe('Comprar 1 entrada · $3.500');
+    expect(buyBtn(fixture).disabled).toBe(false);
+    cmp.toggleSeat(1, 2); fixture.detectChanges();
+    expect(buyBtn(fixture).textContent!.trim()).toBe('Comprar 2 entradas · $7.000');
+    buyTickets.mockReturnValue(new Subject());
+    cmp.confirmPurchase(); fixture.detectChanges();
+    expect(buyBtn(fixture).disabled).toBe(true);
+  });
+
+  it('chip × and «Limpiar selección» deselect', () => {
+    const { cmp, fixture } = ready();
+    cmp.toggleSeat(1, 1);
+    cmp.toggleSeat(1, 2);
+    fixture.detectChanges();
+    el(fixture).querySelector<HTMLButtonElement>('.seat-chip button')!.click();
+    fixture.detectChanges();
+    expect(cmp.selectedSeats()).toEqual([{ row: 1, col: 2 }]);
+    const clear = Array.from(el(fixture).querySelectorAll('button')).find(b => b.textContent!.includes('Limpiar selección'))!;
+    clear.click();
+    fixture.detectChanges();
+    expect(cmp.selectedCount()).toBe(0);
+  });
+
+  it('buys all seats with the right payload and reflects the success', () => {
+    const { cmp, fixture, buyTickets, getOccupiedSeats } = ready();
+    cmp.toggleSeat(2, 2);
+    cmp.toggleSeat(1, 1);
+    const res$ = new Subject<unknown>();
+    buyTickets.mockReturnValue(res$);
+    cmp.confirmPurchase();
+    expect(buyTickets).toHaveBeenCalledWith({
+      userId: 9, functionId: 1,
+      seats: [{ rowNumber: 1, colNumber: 1 }, { rowNumber: 2, colNumber: 2 }]
+    });
+    expect(cmp.buying()).toBe(true);
+    res$.next({ tickets: [], totalPaid: 7000 });
+    fixture.detectChanges();
+    expect(cmp.buying()).toBe(false);
+    expect(cmp.selectedCount()).toBe(0);
+    expect(cmp.isOccupied(1, 1)).toBe(true);
+    expect(cmp.isOccupied(2, 2)).toBe(true);
+    expect(getOccupiedSeats).toHaveBeenCalledTimes(2);
+    const status = el(fixture).querySelector('[role="status"]')!;
+    expect(status.textContent).toContain('¡Compra realizada! 2 entradas por $7.000.');
+    expect(status.querySelector('a')!.getAttribute('href')).toBe('/mis-tickets');
+    expect(status.querySelector('a')!.textContent).toContain('Ver mis tickets');
+  });
+
+  it('uses singular in the success message', () => {
+    const { cmp, buyTickets } = ready();
+    cmp.toggleSeat(1, 1);
+    buyTickets.mockReturnValue(of({ tickets: [], totalPaid: 3500 }));
+    cmp.confirmPurchase();
+    expect(cmp.message()).toEqual({ type: 'success', text: '¡Compra realizada! 1 entrada por $3.500.' });
+  });
+
+  it('shows the 403 message and resets buying', () => {
+    const { cmp, buyTickets } = ready();
+    cmp.toggleSeat(1, 1);
+    buyTickets.mockReturnValue(new Subject().asObservable());
+    const err$ = new Subject<never>();
+    buyTickets.mockReturnValue(err$);
+    cmp.confirmPurchase();
+    err$.error(new HttpErrorResponse({ status: 403, error: { error: 'x' } }));
+    expect(cmp.message()).toEqual({ type: 'error', text: 'No tenés permiso para realizar esta compra.' });
+    expect(cmp.buying()).toBe(false);
+    expect(cmp.selectedCount()).toBe(1);
+  });
+
+  it('shows nothing on 401 and resets buying', () => {
+    const { cmp, buyTickets } = ready();
+    cmp.toggleSeat(1, 1);
+    buyTickets.mockReturnValue({ subscribe: (o: { error: (e: unknown) => void }) => o.error(new HttpErrorResponse({ status: 401 })) });
+    cmp.confirmPurchase();
+    expect(cmp.message()).toBeNull();
+    expect(cmp.buying()).toBe(false);
+  });
+
+  it('uses the generic fallback for errors without body and resets buying', () => {
+    const { cmp, buyTickets } = ready();
+    cmp.toggleSeat(1, 1);
+    buyTickets.mockReturnValue({ subscribe: (o: { error: (e: unknown) => void }) => o.error(new HttpErrorResponse({ status: 500 })) });
+    cmp.confirmPurchase();
+    expect(cmp.message()).toEqual({ type: 'error', text: 'No pudimos completar la compra. Intentá de nuevo.' });
+    expect(cmp.buying()).toBe(false);
+  });
+
+  it('clears the selection when changing function', () => {
+    const { cmp } = ready();
+    cmp.toggleSeat(1, 1);
+    cmp.selectFunction(2);
+    expect(cmp.selectedCount()).toBe(0);
+  });
+
+  it('no longer renders «Mis tickets» on the purchase page', () => {
+    const { fixture } = ready();
+    expect(el(fixture).textContent).not.toContain('Mis tickets');
+    expect(el(fixture).querySelector('.my-tickets')).toBeNull();
+  });
+});
+
+describe('TicketsComponent seat map DOM', () => {
+  const setupMap = () => {
+    const t = setup({ list: () => [{ ...fn(1), room: { ...room, disabledSeats: [{ rowNumber: 1, colNumber: 2 }] } }] });
+    t.cmp.selectFunction(1);
+    t.seats.get(1)![0].next([{ rowNumber: 2, colNumber: 3 }]);
+    t.cmp.toggleSeat(1, 1);
+    t.fixture.detectChanges();
+    return t;
+  };
+  const seatBtns = (f: { nativeElement: unknown }) =>
+    Array.from((f.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.seat'));
+
+  it('shows only the column number inside each seat', () => {
+    const { fixture } = setupMap();
+    expect(seatBtns(fixture).map(b => b.textContent!.trim())).toEqual(['1', '2', '3', '1', '2', '3', '1', '2', '3']);
+  });
+
+  it('renders row labels, the screen bar and the scroll container', () => {
+    const { fixture } = setupMap();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(Array.from(root.querySelectorAll('.row-label')).map(r => r.textContent!.trim())).toEqual(['1', '2', '3']);
+    expect(root.querySelector('.screen')!.textContent).toContain('PANTALLA');
+    expect(root.querySelector('.seat-scroll .seat-grid')).not.toBeNull();
+  });
+
+  it('exposes state through aria-label and aria-pressed', () => {
+    const { fixture } = setupMap();
+    const b = seatBtns(fixture);
+    expect(b[0].getAttribute('aria-label')).toBe('Fila 1, asiento 1, seleccionado');
+    expect(b[0].getAttribute('aria-pressed')).toBe('true');
+    expect(b[1].getAttribute('aria-label')).toBe('Fila 1, asiento 2, fuera de servicio');
+    expect(b[1].hasAttribute('aria-pressed')).toBe(false);
+    expect(b[5].getAttribute('aria-label')).toBe('Fila 2, asiento 3, ocupado');
+    expect(b[5].hasAttribute('aria-pressed')).toBe(false);
+    expect(b[2].getAttribute('aria-label')).toBe('Fila 1, asiento 3');
+    expect(b[2].getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('clicking seats toggles them via the DOM', () => {
+    const { fixture, cmp } = setupMap();
+    seatBtns(fixture)[2].click();
+    fixture.detectChanges();
+    expect(cmp.selectedCount()).toBe(2);
+    seatBtns(fixture)[2].click();
+    expect(cmp.selectedCount()).toBe(1);
   });
 });

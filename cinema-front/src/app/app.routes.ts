@@ -33,6 +33,11 @@ export const routes: Routes = [
         path: 'tickets',
         canActivate: [authGuard],
         loadComponent: () => import('./pages/tickets/tickets').then(m => m.TicketsComponent)
+      },
+      {
+        path: 'mis-tickets',
+        canActivate: [authGuard],
+        loadComponent: () => import('./pages/mis-tickets/mis-tickets').then(m => m.MisTicketsComponent)
       }
     ]
   },

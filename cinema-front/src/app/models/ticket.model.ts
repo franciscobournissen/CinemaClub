@@ -73,3 +73,22 @@ export interface PurchasedTicket {
   colNumber: number;
   purchaseDate: string;
 }
+
+// POST /api/tickets/buy-many: varios asientos de una misma función en una sola compra (todo o nada).
+export interface BuyManyRequest {
+  userId: number;
+  functionId: number;
+  seats: OccupiedSeat[];
+}
+
+export interface BoughtTicket {
+  ticketId: number;
+  rowNumber: number;
+  colNumber: number;
+  pricePaid: number;
+}
+
+export interface BuyManyResponse {
+  tickets: BoughtTicket[];
+  totalPaid: number;
+}

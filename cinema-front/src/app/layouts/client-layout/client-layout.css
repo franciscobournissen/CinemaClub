@@ -91,3 +91,14 @@
   margin: 0 auto;
   padding: var(--space-lg);
 }
+
+.topnav-icon-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.topnav-icon-link .icon {
+  width: 18px;
+  height: 18px;
+}

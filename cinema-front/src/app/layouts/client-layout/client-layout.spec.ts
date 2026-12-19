@@ -40,4 +40,17 @@ describe('ClientLayoutComponent', () => {
   it('shows the admin link for an admin', () => {
     expect(render('ADMIN').textContent).toContain('Panel de administración');
   });
+
+  it.each([null, 'CLIENT'] as const)('always shows the «Mis tickets» link (%s)', role => {
+    const el = render(role);
+    const link = Array.from(el.querySelectorAll('a.topnav-link')).find(a => a.textContent!.includes('Mis tickets'))!;
+    expect(link.getAttribute('href')).toBe('/mis-tickets');
+    expect(link.querySelector('svg.icon')).not.toBeNull();
+  });
+
+  it('keeps Cartelera and Comprar entradas links', () => {
+    const el = render(null);
+    const hrefs = Array.from(el.querySelectorAll('a.topnav-link')).map(a => a.getAttribute('href'));
+    expect(hrefs).toEqual(expect.arrayContaining(['/', '/tickets', '/mis-tickets']));
+  });
 });

@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { TicketRequest, TicketResponse, PurchasedTicket, SalesSummary } from '../models/ticket.model';
+import { BuyManyRequest, BuyManyResponse, TicketRequest, TicketResponse, PurchasedTicket, SalesSummary } from '../models/ticket.model';
 
 @Injectable({
   providedIn: 'root'
@@ -14,6 +14,10 @@ export class TicketService {
 
   buyTicket(request: TicketRequest): Observable<PurchasedTicket> {
     return this.http.post<PurchasedTicket>(`${this.apiUrl}/buy`, request);
+  }
+
+  buyTickets(request: BuyManyRequest): Observable<BuyManyResponse> {
+    return this.http.post<BuyManyResponse>(`${this.apiUrl}/buy-many`, request);
   }
 
   getTicketsByUser(userId: number): Observable<TicketResponse[]> {

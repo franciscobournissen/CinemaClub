@@ -1,0 +1,28 @@
+<section>
+  <h1 class="page-title">🎟️ Mis tickets</h1>
+  <p class="page-subtitle">Tus entradas, de la compra más reciente a la más antigua.</p>
+
+  <div class="card">
+    @if (loading()) {
+      <p class="empty-state">Cargando tickets…</p>
+    } @else if (error()) {
+      <p class="alert alert-error">No pudimos cargar tus tickets.</p>
+    } @else {
+      <ul class="ticket-list">
+        @for (t of sortedTickets(); track t.ticketId) {
+          <li class="ticket-row">
+            <strong>{{ t.movieTitle }}</strong>
+            <span>{{ t.roomName | roomLabel }}</span>
+            <span>Fila {{ t.rowNumber }}, Asiento {{ t.colNumber }}</span>
+            <span class="ticket-date">{{ t.purchaseDate | date:'short' }}</span>
+          </li>
+        } @empty {
+          <li class="empty-state">
+            Todavía no compraste entradas.
+            <a routerLink="/">Ver la cartelera</a>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</section>
