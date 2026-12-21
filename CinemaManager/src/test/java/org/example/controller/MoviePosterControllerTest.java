@@ -65,8 +65,6 @@ class MoviePosterControllerTest {
 
     private static final String BODY = "{\"title\":\"Matrix\",\"lengthMin\":120,\"genres\":[\"Accion\"]}";
 
-    // ---- JSON shape ----
-
     @Test
     void movieJsonExposesPosterUrlOrNull() throws Exception {
         assertEquals("https://i/x.jpg", mapper.readTree(mapper.writeValueAsString(movie(1, "A", "https://i/x.jpg"))).get("posterUrl").asText());
@@ -92,8 +90,6 @@ class MoviePosterControllerTest {
         mvc.perform(get("/api/movies/1")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.posterUrl").value("https://i/x.jpg"));
     }
-
-    // ---- create / update wiring ----
 
     @Test
     void createReturnsMovieWithPosterAndIgnoresInjectedUrl() throws Exception {
@@ -137,8 +133,6 @@ class MoviePosterControllerTest {
         verifyNoInteractions(posterService);
     }
 
-    // ---- refresh ----
-
     @Test
     void refreshAsAdminReturnsMovie() throws Exception {
         when(posterService.refresh(5L)).thenReturn(Optional.of(movie(5, "Matrix", null)));
@@ -172,8 +166,6 @@ class MoviePosterControllerTest {
                 .andExpect(status().isForbidden());
         verifyNoInteractions(posterService);
     }
-
-    // ---- backfill ----
 
     @Test
     void backfillAsAdminReturnsCounts() throws Exception {

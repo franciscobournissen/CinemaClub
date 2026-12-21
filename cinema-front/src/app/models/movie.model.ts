@@ -19,7 +19,7 @@ export interface NewMovie {
     classification?: string;
 }
 
-/** Impacto de eliminar una película (funciones y entradas que se borran en cascada). */
+/** Impact of deleting a movie: functions and tickets removed in cascade. */
 export interface MovieImpact {
   functions: number;
   upcomingFunctions: number;

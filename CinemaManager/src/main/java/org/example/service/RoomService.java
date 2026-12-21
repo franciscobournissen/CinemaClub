@@ -85,7 +85,7 @@ public class RoomService {
                 checkNoFutureTickets(room, seats);
             }
         } else {
-            // Se conservan las actuales; las que quedan fuera de las nuevas dimensiones ya no existen.
+            // Keep the current ones; seats outside the new dimensions are dropped.
             seats = new HashSet<>();
             for (SeatPosition p : room.getDisabledSeats()) {
                 if (inside(p, rows, cols)) {

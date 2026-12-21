@@ -18,7 +18,7 @@ export interface NewRoom {
     disabledSeats?: SeatPosition[];
 }
 
-/** Impacto de borrar una sala (funciones y entradas que se eliminan en cascada). */
+/** Impact of deleting a room: functions and tickets removed in cascade. */
 export interface RoomImpact {
     functions: number;
     upcomingFunctions: number;

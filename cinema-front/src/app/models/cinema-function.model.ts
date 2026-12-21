@@ -9,7 +9,6 @@ export interface CinemaFunction {
     price: number;
 }
 
-/** Impacto de eliminar una función. */
 export interface FunctionImpact {
   ticketsSold: number;
   started: boolean;

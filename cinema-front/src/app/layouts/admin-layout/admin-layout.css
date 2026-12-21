@@ -4,7 +4,6 @@
   flex-direction: column;
 }
 
-/* Barra superior */
 
 .topbar {
   background-color: var(--color-surface);
@@ -48,7 +47,6 @@
   letter-spacing: 0.06em;
 }
 
-/* Cuerpo: sidebar + contenido */
 
 .shell-body {
   flex: 1;
@@ -101,7 +99,7 @@
   padding: var(--space-lg);
 }
 
-/* Pantallas angostas: el sidebar pasa a un menú desplegable con transición */
+/* Narrow screens: the sidebar becomes an animated dropdown menu. */
 
 .menu-toggle {
   display: none;

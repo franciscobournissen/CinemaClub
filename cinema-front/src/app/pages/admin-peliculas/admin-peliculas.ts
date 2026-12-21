@@ -58,7 +58,7 @@ export class AdminPeliculasComponent implements OnInit {
   classification = signal('ATP');
   description = signal('');
 
-  /** Id de la película que se está editando; null si el formulario es de alta. */
+  /** Id of the movie being edited; null when the form is in create mode. */
   editingId = signal<number | null>(null);
 
   saving = signal(false);
@@ -126,9 +126,9 @@ export class AdminPeliculasComponent implements OnInit {
     });
   }
 
-  /** Película pendiente de confirmación de borrado (abre el modal). */
+  /** Movie pending delete confirmation (opens the modal). */
   deleteTarget = signal<Movie | null>(null);
-  /** Impacto del borrado (funciones y entradas en cascada); null mientras carga o si falló. */
+  /** Delete impact (functions and tickets in cascade); null while loading or if it failed. */
   deleteImpact = signal<MovieImpact | null>(null);
   impactLoading = signal(false);
   impactFailed = signal(false);
@@ -143,13 +143,12 @@ export class AdminPeliculasComponent implements OnInit {
       && len !== null && Number.isFinite(len) && len >= 10;
   });
 
-  /** Película que se está editando (null en modo alta). */
   private editingMovie = computed(() => {
     const id = this.editingId();
     return id === null ? null : this.movies().find(m => m.id === id) ?? null;
   });
 
-  /** En modo edición, indica si el formulario difiere de la película original. */
+  /** In edit mode, whether the form differs from the original movie. */
   changed = computed(() => {
     const m = this.editingMovie();
     if (!m) return false;
@@ -164,7 +163,7 @@ export class AdminPeliculasComponent implements OnInit {
   hasHorror = computed(() => this.genres().some(g => g.toLowerCase() === 'terror'));
   genresFull = computed(() => this.genres().length >= MAX_GENRES);
 
-  /** Agrega el texto pendiente como género. Devuelve true si no quedó nada pendiente. */
+  /** Adds the pending text as a genre. Returns true when nothing is left pending. */
   addGenre(raw: string = this.genreInput()): boolean {
     const g = raw.trim().replace(/\s+/g, ' ');
     this.genreHint.set('');
@@ -193,7 +192,7 @@ export class AdminPeliculasComponent implements OnInit {
   }
 
   onGenreInput(value: string) {
-    // Una coma escrita o pegada separa géneros.
+    // A typed or pasted comma separates genres.
     if (value.includes(',')) {
       const parts = value.split(',');
       const rest = parts.pop() as string;
@@ -302,7 +301,7 @@ export class AdminPeliculasComponent implements OnInit {
     });
   }
 
-  /** Cierra el formulario si estaba editando la película indicada (ya no existe). */
+  /** Closes the form if it was editing the given movie (which no longer exists). */
   private closeFormIfEditing(id: number) {
     if (this.editingId() !== id) return;
     this.resetForm();

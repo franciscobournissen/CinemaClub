@@ -6,7 +6,7 @@ export interface NewFunction {
 export interface FunctionCheckRequest extends NewFunction {
   movieId: number;
   roomId: number;
-  /** Presente solo al editar una función existente. */
+  /** Present only when editing an existing function. */
   functionId?: number;
 }
 
@@ -18,6 +18,6 @@ export interface FunctionUpdateRequest extends NewFunction {
 export interface FunctionCheckResponse {
   endTime: string;
   errors: string[];
-  /** Entradas vendidas de la función (0 al crear). Puede faltar: se toma como 0. */
+  /** Tickets sold for the function (0 on create). May be missing: treated as 0. */
   ticketsSold?: number;
 }

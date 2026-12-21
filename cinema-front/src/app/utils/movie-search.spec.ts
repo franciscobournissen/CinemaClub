@@ -61,7 +61,7 @@ describe('searchIndex', () => {
     expect(ids('in')).toEqual([1, 3]);
     // "la": starts "La La Land"(4) (rank 0); inside "interestelar"(1) and "gladiator"(5) (rank 2)
     expect(ids('la')).toEqual([4, 1, 5]);
-    // "e": starts "El Conjuro"(2); word-start none; inside Interestelar, Intensa-Mente, Gladiator? (no e), Avengers, Amélie
+    // "e": starts "El Conjuro"(2) (rank 0); the rest only contain it mid-word (rank 2)
     expect(ids('e')).toEqual([2, 1, 3, 6, 7]);
   });
 

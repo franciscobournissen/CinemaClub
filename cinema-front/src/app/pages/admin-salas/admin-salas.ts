@@ -41,15 +41,15 @@ export class AdminSalasComponent implements OnInit {
   rows = signal<number | null>(null);
   cols = signal<number | null>(null);
   editing = signal<CinemaRoom | null>(null);
-  /** Selección cruda: conserva butacas fuera de las dimensiones mientras se tipea; solo se muestra/envía la parte dentro. */
+  /** Raw selection: keeps seats outside the dimensions while the user types; only the part inside is shown and sent. */
   private disabledRaw = signal<SeatPosition[]>([]);
 
   saving = signal(false);
   message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  /** Sala pendiente de confirmación de borrado (abre el modal). */
+  /** Room pending delete confirmation (opens the modal). */
   deleteTarget = signal<CinemaRoom | null>(null);
-  /** Impacto del borrado (funciones y entradas en cascada); null mientras carga o si falló. */
+  /** Delete impact (functions and tickets in cascade); null while loading or if it failed. */
   deleteImpact = signal<RoomImpact | null>(null);
   impactLoading = signal(false);
   impactFailed = signal(false);
@@ -70,7 +70,7 @@ export class AdminSalasComponent implements OnInit {
   private dimsValid = computed(() =>
     AdminSalasComponent.inRange(this.rows(), MAX_ROWS) && AdminSalasComponent.inRange(this.cols(), MAX_COLS));
 
-  /** Butacas inhabilitadas que caen dentro de las dimensiones actuales. */
+  /** Disabled seats that fall inside the current dimensions. */
   disabledSeats = computed(() => {
     if (!this.dimsValid()) return [];
     const r = this.rows() as number;

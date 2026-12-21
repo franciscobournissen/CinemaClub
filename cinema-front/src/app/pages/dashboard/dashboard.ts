@@ -22,9 +22,9 @@ import { DashboardSalesChartComponent } from './dashboard-sales-chart';
 import { DashboardTopMoviesComponent } from './dashboard-top-movies';
 import { DashboardRoomsComponent } from './dashboard-rooms';
 
-/** Una función con menos de este % de ocupación se considera de "poca venta". */
+/** A function below this occupancy % counts as low-selling ("poca venta"). */
 export const LOW_SALES_THRESHOLD = 25;
-/** Ventana (horas, inclusive) en la que se avisa la poca venta. */
+/** Window (hours, inclusive) in which low sales are flagged. */
 export const LOW_SALES_WINDOW_HOURS = 48;
 
 /** "$12.500" */
@@ -34,7 +34,7 @@ export function formatMoney(value: number): string {
   return (n < 0 ? '-$' : '$') + grouped;
 }
 
-/** Poca venta: empieza entre ahora y 48 h inclusive (48 h exactas se marca) y ocupación < 25 (25 exacto no). */
+/** Low-selling: starts between now and 48 h inclusive (exactly 48 h is flagged) and occupancy < 25 (exactly 25 is not). */
 export function isLowSales(f: Pick<FunctionOccupancy, 'startTime' | 'occupancy'>, now: Date): boolean {
   const diffMs = new Date(f.startTime).getTime() - now.getTime();
   return diffMs >= 0 && diffMs <= LOW_SALES_WINDOW_HOURS * 3600_000 && f.occupancy < LOW_SALES_THRESHOLD;
@@ -76,7 +76,7 @@ export class DashboardComponent implements OnInit {
   users = signal<User[]>([]);
   summary = signal<SalesSummary | null>(null);
 
-  // Una fuente por request; el dashboard está "cargando" hasta que responden las cuatro.
+  // One slot per request; the dashboard stays loading until all four respond.
   private pending = signal(4);
   loading = computed(() => this.pending() > 0);
   loadError = signal(false);
@@ -90,7 +90,7 @@ export class DashboardComponent implements OnInit {
 
   dailySales = computed(() => this.summary()?.dailySales ?? []);
 
-  /** Barras: altura relativa al máximo de entradas del período (máx = 100%, 0 = 0%). */
+  /** Bars: height relative to the period maximum of tickets (max = 100%, 0 = 0%). */
   dailyBars = computed(() => {
     const days = this.dailySales();
     const max = Math.max(0, ...days.map(d => d.ticketsSold));
@@ -103,7 +103,7 @@ export class DashboardComponent implements OnInit {
   });
   hasDailySales = computed(() => this.dailySales().some(d => d.ticketsSold > 0 || d.revenue > 0));
 
-  /** Ranking: barra relativa a la película más vendida (la primera). */
+  /** Ranking: bar relative to the best-selling movie (the first one). */
   topMovies = computed(() => {
     const list = this.summary()?.topMovies ?? [];
     const first = list[0]?.ticketsSold ?? 0;

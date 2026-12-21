@@ -18,7 +18,6 @@ export function normalizeText(value: string): string {
     .trim();
 }
 
-/** The normalized words of a query. */
 export function parseQuery(query: string): string[] {
   const text = normalizeText(query);
   return text ? text.split(' ') : [];
@@ -26,7 +25,6 @@ export function parseQuery(query: string): string[] {
 
 export interface SearchEntry<T> {
   item: T;
-  /** Normalized title. */
   text: string;
   /** Normalized words of the title (split on anything that is not a letter or digit). */
   words: string[];

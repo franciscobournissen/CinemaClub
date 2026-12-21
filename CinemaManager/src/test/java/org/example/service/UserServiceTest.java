@@ -65,16 +65,12 @@ class UserServiceTest {
         return logs.list.stream().map(ILoggingEvent::getFormattedMessage).reduce("", (a, b) -> a + "\n" + b);
     }
 
-    // ---- findAll ----
-
     @Test
     void findAll_delegatesToRepository() {
         User u = existing(1, "a@a.com", Role.CLIENT);
         when(users.findAll()).thenReturn(List.of(u));
         assertEquals(List.of(u), service.findAll());
     }
-
-    // ---- create ----
 
     @Test
     void create_ok_normalizesAndHashesPassword() {
@@ -159,8 +155,6 @@ class UserServiceTest {
         assertDoesNotThrow(() -> service.create(
                 new UserCreateRequest("n".repeat(100), "a".repeat(94) + "@a.com", "secreta1", null), 1L));
     }
-
-    // ---- update ----
 
     @Test
     void update_ok_changesNameEmailRoleAndKeepsPasswordWhenBlank() {
@@ -337,8 +331,6 @@ class UserServiceTest {
         verify(users, never()).save(any());
     }
 
-    // ---- audit log ----
-
     @Test
     void create_auditLogHasNoPassword() {
         service.create(new UserCreateRequest("Ana", "a@a.com", "secreta1", Role.ADMIN), 1L);
@@ -367,8 +359,6 @@ class UserServiceTest {
         service.update(5L, new UserUpdateRequest("Nombre 5", "a@a.com", Role.CLIENT, null), 1L);
         assertTrue(allLogs().contains("campos cambiados []"), allLogs());
     }
-
-    // ---- token version ----
 
     private User saveOf(long id, String email, UserUpdateRequest req) {
         User u = existing(id, email, Role.CLIENT);

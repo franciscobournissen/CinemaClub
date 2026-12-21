@@ -25,7 +25,6 @@ public class CinemaFunction {
     @Column(nullable = false)
     private int price;
 
-    // Constructor vacío
     public CinemaFunction() {
     }
 
@@ -36,7 +35,6 @@ public class CinemaFunction {
         this.price = price;
     }
 
-    // Getters y Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

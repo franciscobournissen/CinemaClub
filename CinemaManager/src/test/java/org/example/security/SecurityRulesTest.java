@@ -119,8 +119,6 @@ class SecurityRulesTest {
         return "Bearer " + token;
     }
 
-    // ---- token version (invalidation on password change) ----
-
     @Test
     void matchingTokenVersionIs200() throws Exception {
         when(userService.findAll()).thenReturn(List.of());
@@ -198,8 +196,6 @@ class SecurityRulesTest {
         org.junit.jupiter.api.Assertions.assertEquals(0, parsed.getTokenVersion());
     }
 
-    // ---- public ----
-
     @Test
     void cartelera_isPublic() throws Exception {
         when(movieService.getAllMovies()).thenReturn(List.of(new Movie("Dune", 166, "SciFi", "+13")));
@@ -260,8 +256,6 @@ class SecurityRulesTest {
                 .andExpect(jsonPath("$.role").value("CLIENT"));
     }
 
-    // ---- admin only ----
-
     @Test
     void users_requiresAdminAndNeverLeaksPassword() throws Exception {
         User u = new User("Ana", "ana@example.com", "super-secret-hash");
@@ -276,8 +270,6 @@ class SecurityRulesTest {
                 .andExpect(jsonPath("$[0].email").value("ana@example.com"))
                 .andExpect(jsonPath("$[0].password").doesNotExist());
     }
-
-    // ---- role/user changes take effect immediately ----
 
     @Test
     void demotedUsersOldAdminTokenIsForbiddenOnAdminEndpoints() throws Exception {
@@ -307,8 +299,6 @@ class SecurityRulesTest {
         String stale = bearerWithDb(3, Role.ADMIN, Role.CLIENT);
         mvc.perform(get("/api/tickets/user/2").header("Authorization", stale)).andExpect(status().isForbidden());
     }
-
-    // ---- user management ----
 
     @Test
     void createUser_authAndStatuses() throws Exception {
@@ -441,8 +431,6 @@ class SecurityRulesTest {
                         .contentType(MediaType.APPLICATION_JSON).content(movie))
                 .andExpect(status().isOk());
     }
-
-    // ---- tickets: ownership ----
 
     @Test
     void buy_requiresLoginAndOnlyForYourself() throws Exception {

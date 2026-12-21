@@ -1,5 +1,5 @@
 package org.example.dto;
 
-/** Lo que se perdería al eliminar una función (solo lectura, para la advertencia de la UI). */
+/** What deleting a function would remove (read-only, backs the UI warning). */
 public record FunctionImpactDTO(long ticketsSold, boolean started) {
 }

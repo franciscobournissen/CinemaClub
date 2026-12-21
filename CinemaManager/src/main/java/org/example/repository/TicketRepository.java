@@ -37,7 +37,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     @Query("SELECT COALESCE(SUM(COALESCE(t.pricePaid, t.function.price)), 0) FROM Ticket t")
     long sumRevenue();
 
-    // Ingreso = precio pagado (snapshot) de cada ticket, con fallback al precio de la función si es NULL (misma definición que sumRevenue).
+    // Revenue = price paid per ticket, falling back to the function price when NULL (same definition as sumRevenue).
     @Query("SELECT new org.example.dto.MovieSalesDTO(m.id, m.title, COUNT(t), COALESCE(SUM(COALESCE(t.pricePaid, f.price)), 0)) "
             + "FROM Ticket t JOIN t.function f JOIN f.movie m GROUP BY m.id, m.title")
     List<org.example.dto.MovieSalesDTO> findMovieSales();

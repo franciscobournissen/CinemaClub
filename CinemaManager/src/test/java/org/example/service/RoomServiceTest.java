@@ -46,8 +46,6 @@ class RoomServiceTest {
         return msg;
     }
 
-    // ---- create ----
-
     @Test
     void create_trimsNameAndSaves() {
         CinemaRoom saved = service.createRoom(room("  Sala VIP  ", 8, 10));
@@ -92,8 +90,6 @@ class RoomServiceTest {
         assertEquals("Ya existe una sala con el nombre «sala 1».", e.getMessage());
         verify(roomRepository, never()).save(any());
     }
-
-    // ---- update ----
 
     private CinemaRoom existing() {
         CinemaRoom r = room("Sala 1", 8, 10);
@@ -198,8 +194,6 @@ class RoomServiceTest {
         assertEquals(30, r.getTotalRows());
     }
 
-    // ---- delete ----
-
     private ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> captureLog() {
         var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
         appender.start();
@@ -270,8 +264,6 @@ class RoomServiceTest {
         }
     }
 
-    // ---- delete impact ----
-
     @Test
     void impact_unknownIsEmpty() {
         when(roomRepository.findById(9L)).thenReturn(Optional.empty());
@@ -296,8 +288,6 @@ class RoomServiceTest {
         when(ticketRepository.countTicketsByRoomId(1L, NOW)).thenReturn(new org.example.dto.TotalAndUpcoming(0, 0));
         assertEquals(new org.example.dto.RoomImpactDTO(0, 0, 0, 0), service.getDeleteImpact(1L).orElseThrow());
     }
-
-    // ---- disabled seats ----
 
     private CinemaRoom withSeats(String name, int rows, int cols, SeatPosition... seats) {
         CinemaRoom r = room(name, rows, cols);

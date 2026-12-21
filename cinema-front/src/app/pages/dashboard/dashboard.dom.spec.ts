@@ -74,7 +74,6 @@ describe('Dashboard DOM through subcomponents', () => {
     // The fixture movie has no posterUrl: the shared poster component draws its placeholder.
     expect(el.querySelector('.movie-item app-poster svg[role="img"]')!.getAttribute('aria-label')).toBe('Sin poster disponible para Dune');
     expect(el.querySelector('.movie-item .poster-md')).not.toBeNull();
-    // The old text-on-gradient box that cut long titles is gone.
     expect(el.querySelector('.movie-item span')).toBeNull();
   });
 

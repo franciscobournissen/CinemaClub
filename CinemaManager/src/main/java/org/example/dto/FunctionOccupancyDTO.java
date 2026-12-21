@@ -9,6 +9,6 @@ public record FunctionOccupancyDTO(
         LocalDateTime startTime,
         int capacity,
         long ticketsSold,
-        double occupancy    // % de asientos vendidos sobre capacity (0 a 100, un decimal)
+        double occupancy    // % of seats sold over capacity (0-100, one decimal)
 ) {
 }

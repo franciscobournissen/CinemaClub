@@ -5,7 +5,7 @@ import jakarta.persistence.Embeddable;
 
 import java.util.Objects;
 
-/** Posición 1-based de una butaca dentro de una sala (misma convención que los tickets). */
+/** 1-based seat position within a room (same convention as tickets). */
 @Embeddable
 public class SeatPosition {
 

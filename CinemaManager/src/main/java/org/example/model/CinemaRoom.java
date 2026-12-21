@@ -24,7 +24,7 @@ public class CinemaRoom {
     @Column(name = "total_cols", nullable = false)
     private int totalCols;
 
-    // null = "no especificado" (solo ocurre en el cuerpo de una solicitud); las entidades cargadas siempre lo tienen.
+    // null = not specified (only happens in a request body); loaded entities always have a set.
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "room_disabled_seats",
             joinColumns = @JoinColumn(name = "room_id"),
@@ -53,18 +53,18 @@ public class CinemaRoom {
     public int getTotalCols() { return totalCols; }
     public void setTotalCols(int totalCols) { this.totalCols = totalCols; }
 
-    /** Siempre un conjunto (vacío si no hay butacas inhabilitadas). */
+    /** Never null: empty when no seats are disabled. */
     public Set<SeatPosition> getDisabledSeats() {
         return disabledSeats == null ? Collections.emptySet() : disabledSeats;
     }
 
-    /** Usado al deserializar: conserva null cuando el campo no vino en el cuerpo. */
+    /** Used by deserialization: keeps null when the field was absent from the body. */
     public void setDisabledSeats(Set<SeatPosition> disabledSeats) { this.disabledSeats = disabledSeats; }
 
     @JsonIgnore
     public boolean isDisabledSeatsSpecified() { return disabledSeats != null; }
 
-    /** Reemplaza el contenido conservando la colección gestionada por JPA. */
+    /** Replaces the contents while keeping the JPA-managed collection instance. */
     public void replaceDisabledSeats(Set<SeatPosition> seats) {
         Set<SeatPosition> copy = new HashSet<>(seats);
         if (disabledSeats == null) {

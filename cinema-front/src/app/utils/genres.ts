@@ -6,7 +6,7 @@ export const SUGGESTED_GENRES = [
   'Drama', 'Fantasía', 'Musical', 'Romance', 'Suspenso', 'Terror'
 ];
 
-/** "Acción · Ciencia ficción" (vacío si no hay géneros). */
+/** "Acción · Ciencia ficción"; empty when there are no genres. */
 export function formatGenres(movie: { genres?: string[] | null } | null | undefined): string {
   return (movie?.genres ?? []).join(' · ');
 }

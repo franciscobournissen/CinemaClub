@@ -5,7 +5,7 @@ export interface TicketRequest {
   colNumber: number;
 }
 
-// Asiento ocupado de una función (GET /api/functions/{id}/occupied-seats), 1-based.
+// Occupied seat of a function (GET /api/functions/{id}/occupied-seats), 1-based.
 export interface OccupiedSeat {
   rowNumber: number;
   colNumber: number;
@@ -17,16 +17,15 @@ export interface TicketResponse {
   roomName: string;
   rowNumber: number;
   colNumber: number;
-  /** Cuándo se compró el ticket (ISO local sin zona). Es secundario en la UI. */
+  /** Purchase time (local ISO, no zone); secondary in the UI. */
   purchaseDate: string;
-  /** Función a la que pertenece el ticket. */
   functionId: number;
-  /** Cuándo es la función: "2026-12-21T23:00:00" (hora local, sin zona). Es la fecha principal. */
+  /** Function start: "2026-12-21T23:00:00" (local time, no zone); the primary date in the UI. */
   functionStartTime: string;
   posterUrl: string | null;
 }
 
-// Respuesta de GET /api/tickets/summary. Los porcentajes de ocupación van de 0 a 100.
+// Response of GET /api/tickets/summary. Occupancy percentages range from 0 to 100.
 export interface RoomOccupancy {
   roomId: number;
   roomName: string;
@@ -43,14 +42,14 @@ export interface MovieSales {
   revenue: number;
 }
 
-// date: "2026-12-16" (día local, sin hora).
+// date: "2026-12-16" (local day, no time).
 export interface DailySales {
   date: string;
   ticketsSold: number;
   revenue: number;
 }
 
-// startTime: "2026-12-17T20:00:00" (hora local); occupancy de 0 a 100.
+// startTime: "2026-12-17T20:00:00" (local time); occupancy from 0 to 100.
 export interface FunctionOccupancy {
   functionId: number;
   movieTitle: string;
@@ -71,8 +70,7 @@ export interface SalesSummary {
   upcomingFunctions: FunctionOccupancy[];
 }
 
-// Respuesta cruda de POST /api/tickets/buy (la entidad Ticket completa).
-// Solo tipamos lo que efectivamente usamos.
+// Raw response of POST /api/tickets/buy (the full Ticket entity); only the fields in use are typed.
 export interface PurchasedTicket {
   id: number;
   rowNumber: number;
@@ -80,7 +78,7 @@ export interface PurchasedTicket {
   purchaseDate: string;
 }
 
-// POST /api/tickets/buy-many: varios asientos de una misma función en una sola compra (todo o nada).
+// POST /api/tickets/buy-many: several seats of one function in a single all-or-nothing purchase.
 export interface BuyManyRequest {
   userId: number;
   functionId: number;

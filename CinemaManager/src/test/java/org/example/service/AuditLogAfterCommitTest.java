@@ -102,8 +102,6 @@ class AuditLogAfterCommitTest {
         assertEquals(expected, appender.list.get(0).getFormattedMessage());
     }
 
-    // ---- call sites ----
-
     @Test
     void deleteRoom() {
         var appender = capture(RoomService.class);
@@ -170,8 +168,6 @@ class AuditLogAfterCommitTest {
         assertDeferredThenCommitted(appender, () -> service.deleteFunction(5L, 9L),
                 "Admin 9 eliminó la función 5 («Dune»): se eliminaron 4 entradas vendidas");
     }
-
-    // ---- helper ----
 
     @Test
     void callbackFailureDoesNotPropagateAndLogsWarn() {

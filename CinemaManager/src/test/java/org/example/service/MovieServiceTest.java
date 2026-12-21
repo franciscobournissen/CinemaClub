@@ -49,8 +49,6 @@ class MovieServiceTest {
         return msg;
     }
 
-    // ---- delete ----
-
     private ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> captureLog() {
         var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
         appender.start();
@@ -122,8 +120,6 @@ class MovieServiceTest {
         }
     }
 
-    // ---- delete impact ----
-
     @Test
     void impactUnknownIsEmpty() {
         when(repository.findById(9L)).thenReturn(Optional.empty());
@@ -148,8 +144,6 @@ class MovieServiceTest {
         when(ticketRepository.countTicketsByMovieId(1L, now)).thenReturn(new org.example.dto.TotalAndUpcoming(0, 0));
         assertEquals(new org.example.dto.MovieImpactDTO(0, 0, 0, 0), service.getDeleteImpact(1L).orElseThrow());
     }
-
-    // ---- create ----
 
     @Test
     void shortMovieRejected() {
@@ -201,8 +195,6 @@ class MovieServiceTest {
         assertEquals("+18", service.createMovie(movie("X", 100, "terror", "ATP")).getClassification());
         assertEquals("+18", service.createMovie(movie("X", 100, "Terror", null)).getClassification());
     }
-
-    // ---- multiple genres ----
 
     private String rejected(Movie m) {
         return assertThrows(IllegalArgumentException.class, () -> service.createMovie(m)).getMessage();
@@ -287,8 +279,6 @@ class MovieServiceTest {
         assertTrue(new ObjectMapper().readTree(new ObjectMapper().writeValueAsString(new Movie())).get("genres").isArray());
     }
 
-
-    // ---- update ----
 
     private Movie stored() {
         Movie m = movie("Dune", 120, "SciFi", "+13");

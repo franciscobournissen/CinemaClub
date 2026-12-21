@@ -1,7 +1,7 @@
-# Copiar a application-local.properties (ignorado por git) y completar.
-# Generar un secreto: openssl rand -base64 48
+# Copy to application-local.properties (git-ignored) and fill in.
+# Generate a secret: openssl rand -base64 48
 app.jwt.secret=CAMBIAR-por-un-secreto-aleatorio-de-al-menos-32-caracteres
 
-# Posters de películas (TMDB). Dejar en blanco desactiva la función (sin errores).
-# Crear la clave gratis en https://www.themoviedb.org/settings/api y pegarla acá; NUNCA subirla a git.
+# Movie posters (TMDB). Leave blank to disable the feature (no errors).
+# Free API key: https://www.themoviedb.org/settings/api. Never commit it.
 app.tmdb.api-key=

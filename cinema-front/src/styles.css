@@ -1,4 +1,4 @@
-/* Sistema de diseño — Cine Astral (cinema-front) */
+/* Design system: Cine Astral */
 
 /*
  * Breakpoints: mobile-first, always `min-width` (base styles = phone).
@@ -7,7 +7,7 @@
  * Only 768px is used so far (client shell).
  */
 
-/* Tipografías autoalojadas (variables, subconjunto latino) */
+/* Self-hosted variable fonts (Latin subset) */
 @font-face {
   font-family: 'Fraunces';
   font-style: normal;
@@ -27,27 +27,27 @@
 }
 
 :root {
-  /* Sala oscura: tokens semánticos */
-  --color-bg: #07121C;             /* fondo de página */
-  --color-surface: #0E2133;        /* tarjetas, header, sidebar, diálogos */
-  --color-surface-raised: #16304A; /* inputs, butacas, KPIs, pistas, hover, botón secundario */
-  --color-border: #26435F;         /* bordes decorativos */
-  --color-border-strong: #5F7F9C;  /* bordes que identifican un control (>= 3:1) */
+  /* Dark room: semantic tokens */
+  --color-bg: #07121C;             /* page background */
+  --color-surface: #0E2133;        /* cards, header, sidebar, dialogs */
+  --color-surface-raised: #16304A; /* inputs, seats, KPIs, tracks, hover, secondary button */
+  --color-border: #26435F;         /* decorative borders */
+  --color-border-strong: #5F7F9C;  /* borders that identify a control (>= 3:1 contrast) */
   --color-text: #F2EBDD;
   --color-text-muted: #A9B8C6;
-  --color-accent: #E4B454;         /* acción principal, selección, links */
+  --color-accent: #E4B454;         /* primary action, selection, links */
   --color-accent-hover: #F2CC7A;
-  --color-on-accent: #1A1203;      /* texto sobre el acento */
-  --color-accent-2: #E49C54;       /* acento secundario (precios, badges) */
+  --color-on-accent: #1A1203;      /* text on the accent */
+  --color-accent-2: #E49C54;       /* secondary accent (prices, badges) */
   --color-danger: #FF8A80;
   --color-success: #5FD39A;
   --color-warning: #F2C36B;
   --color-focus: #FCE49C;
 
-  /* Tipografía */
+  /* Typography */
   --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
   --font-body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --text-xs: .75rem;   /* 12px: mínimo para cualquier texto */
+  --text-xs: .75rem;   /* 12px: minimum for any text */
   --text-sm: .875rem;
   --text-base: 1rem;
   --text-lg: 1.125rem;
@@ -58,14 +58,14 @@
   --leading-snug: 1.3;
   --leading-normal: 1.55;
 
-  /* Espaciado */
+  /* Spacing */
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 16px;
   --space-lg: 24px;
   --space-xl: 40px;
 
-  /* Forma */
+  /* Shape */
   --radius-sm: 6px;
   --radius-md: 12px;
   --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -95,19 +95,19 @@ button {
   font-family: inherit;
 }
 
-/* Mínimo 16px en controles de formulario: iOS no hace zoom al enfocar */
+/* At least 16px on form controls: iOS does not zoom on focus */
 input, select, textarea {
   font-family: inherit;
   font-size: var(--text-base);
 }
 
-/* Cifras alineadas en precios, fechas, KPIs y números de butaca */
+/* Tabular figures for prices, dates, KPIs and seat numbers */
 td, .summary-price, .summary-subtotal, .function-time, .function-price, .ticket-date, .kpi-value,
 .chart-value, .chart-money, .room-pct, .room-detail, .top-rank, .seat, .seat-btn, .row-label, .seat-chip {
   font-variant-numeric: tabular-nums;
 }
 
-/* Encabezados de tabla: etiqueta pequeña en la fuente del cuerpo */
+/* Table headers: small label in the body font */
 th {
   font-size: var(--text-xs);
   text-transform: uppercase;
@@ -124,7 +124,7 @@ a {
   color: var(--color-on-accent);
 }
 
-/* Accesibilidad: anillo de foco global */
+/* Accessibility: global focus ring */
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
@@ -135,7 +135,7 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
-/* Enlace para saltar al contenido: oculto hasta recibir foco */
+/* Skip-to-content link: hidden until focused */
 .skip-link {
   position: absolute;
   top: 0;
@@ -167,9 +167,8 @@ textarea:focus-visible,
   opacity: 1;
 }
 
-/* Componentes compartidos entre páginas */
 
-/* Un solo estilo de h1 en toda la app */
+/* One h1 style across the app */
 h1, .page-title, .dashboard-title, .auth-brand {
   font-family: var(--font-display);
   font-size: var(--text-3xl);
@@ -179,7 +178,7 @@ h1, .page-title, .dashboard-title, .auth-brand {
   color: var(--color-text);
 }
 
-/* Títulos de tarjeta, panel y diálogo */
+/* Card, panel and dialog titles */
 .card-title, .dialog-title, .seat-panel-title, .functions-title {
   font-family: var(--font-display);
   font-size: var(--text-xl);
@@ -187,7 +186,7 @@ h1, .page-title, .dashboard-title, .auth-brand {
   line-height: var(--leading-snug);
 }
 
-/* Títulos de cada película dentro de una tarjeta */
+/* Movie titles inside a card */
 .movie-title, .movie-name {
   font-family: var(--font-display);
   font-size: var(--text-lg);
@@ -204,7 +203,7 @@ h1, .page-title, .dashboard-title, .auth-brand {
   color: var(--color-text-muted);
 }
 
-/* Íconos SVG de línea (heredan el color del texto) */
+/* Line SVG icons (inherit the text colour) */
 .icon {
   width: 22px;
   height: 22px;
@@ -234,7 +233,7 @@ h1, .page-title, .dashboard-title, .auth-brand {
   justify-content: center;
 }
 
-/* Touch devices only: comfortable tap target; mouse sizing is unchanged */
+/* Touch devices only: comfortable tap target; mouse sizing is unchanged. */
 @media (pointer: coarse) {
   .btn {
     min-height: 44px;
@@ -250,7 +249,7 @@ h1, .page-title, .dashboard-title, .auth-brand {
   background-color: var(--color-accent-hover);
 }
 
-/* El borde de 1px es un box-shadow inset para no cambiar el tamaño del botón */
+/* The 1px border is an inset box-shadow so it does not change the button size. */
 .btn-secondary {
   background-color: var(--color-surface-raised);
   color: var(--color-text);
@@ -271,7 +270,7 @@ h1, .page-title, .dashboard-title, .auth-brand {
   background-color: color-mix(in srgb, var(--color-danger) 80%, white);
 }
 
-/* Deshabilitado: plano y apagado, sin opacidad; el borde es un box-shadow inset */
+/* Disabled: flat and muted, no opacity; the border is an inset box-shadow. */
 .btn:disabled,
 .btn[disabled] {
   background-color: var(--color-surface-raised);
@@ -367,7 +366,7 @@ h1, .page-title, .dashboard-title, .auth-brand {
   color: var(--color-text);
 }
 
-/* Contenedor que da scroll horizontal a tablas anchas en ventanas angostas */
+/* Gives wide tables horizontal scroll on narrow windows */
 .table-scroll {
   overflow-x: auto;
   max-width: 100%;
@@ -380,8 +379,8 @@ h1, .page-title, .dashboard-title, .auth-brand {
   }
 }
 
-/* Celda de acciones de las tablas del admin. Tiene que seguir siendo celda de tabla: un <td> con display:flex
-   pierde el alto de la fila (la línea divisoria queda corrida y se pisa con el contenido vecino). */
+/* Actions cell of the admin tables. It must stay a table cell: a <td> with display:flex
+   loses the row height (the divider line shifts and collides with neighbouring content). */
 td.actions {
   width: 1%;
   vertical-align: middle;
@@ -393,7 +392,6 @@ td.actions > * + * {
   margin-left: var(--space-sm);
 }
 
-/* Barra con el botón que abre el formulario de alta (admin) */
 .page-actions {
   display: flex;
   flex-wrap: wrap;
@@ -406,7 +404,7 @@ td.actions > * + * {
   display: none;
 }
 
-/* Botones de acción de los formularios: separados y con wrap en pantallas angostas */
+/* Form action buttons: spaced, wrapping on narrow screens */
 .form-actions {
   grid-column: 1 / -1;
   display: flex;
@@ -423,8 +421,8 @@ td.actions > * + * {
   margin-top: var(--space-md);
 }
 
-/* Panel flotante de menús (cuenta del admin, acciones por fila): entra con fundido y escala, y sale del orden
-   de tabulación mientras está cerrado. Cada componente solo lo posiciona. */
+/* Floating menu panel (admin account, row actions): fades and scales in, and stays out of the
+   tab order while closed. Each component only positions it. */
 .popover {
   min-width: 190px;
   max-width: calc(100vw - 2 * var(--space-md));
@@ -484,7 +482,7 @@ td.actions > * + * {
   }
 }
 
-/* Chevron de botones que despliegan algo: gira al abrir (aria-expanded). */
+/* Chevron of disclosure buttons: rotates when open (aria-expanded). */
 .chevron {
   transition: transform 0.22s ease;
 }
@@ -499,7 +497,7 @@ td.actions > * + * {
   }
 }
 
-/* Texto solo para lectores de pantalla en celular (el ícono lo reemplaza a la vista). */
+/* Screen-reader-only text on phones (the icon replaces it visually). */
 @media (max-width: 560px) {
   .sr-only-phone {
     position: absolute;

@@ -1,11 +1,11 @@
 import { InjectionToken } from '@angular/core';
 
-/** Una función es reservable solo si empieza estrictamente en el futuro. */
+/** A function is bookable only if it starts strictly in the future. */
 export function isUpcoming(startTime: string, now: Date = new Date()): boolean {
   return new Date(startTime).getTime() > now.getTime();
 }
 
-/** Reloj inyectable (permite fijar "ahora" en los tests). */
+/** Injectable clock, so tests can pin "now". */
 export const NOW = new InjectionToken<() => Date>('NOW', {
   providedIn: 'root',
   factory: () => () => new Date()

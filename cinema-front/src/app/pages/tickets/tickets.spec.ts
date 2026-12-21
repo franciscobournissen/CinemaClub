@@ -151,7 +151,7 @@ describe('TicketsComponent occupied seats', () => {
     cmp.selectFunction(1);
     cmp.selectFunction(2);
     cmp.selectFunction(1);
-    // la segunda petición de A responde primero; las viejas llegan tarde
+    // A's second request answers first; the older ones arrive late.
     seats.get(1)![1].next([{ rowNumber: 2, colNumber: 2 }]);
     seats.get(2)![0].next([{ rowNumber: 3, colNumber: 3 }]);
     seats.get(1)![0].next([{ rowNumber: 1, colNumber: 1 }]);
