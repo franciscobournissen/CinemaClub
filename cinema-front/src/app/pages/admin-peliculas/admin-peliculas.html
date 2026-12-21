@@ -87,6 +87,11 @@
     } @else if (loadError()) {
       <p class="alert alert-error">No pudimos cargar las películas.</p>
     } @else {
+      @if (movies().length > 0) {
+        <div class="movie-search">
+          <app-search-box label="Buscar película" placeholder="Buscá una película por título" [(value)]="query" [resultCount]="visibleMovies().length" />
+        </div>
+      }
       <div class="table-scroll">
         <table class="movies-table">
           <thead>
@@ -100,7 +105,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (m of movies(); track m.id) {
+            @for (m of visibleMovies(); track m.id) {
               <tr class="movie-row">
                 <td class="poster-col"><app-poster [url]="m.posterUrl" [title]="m.title" size="sm" /></td>
                 <td>{{ m.title }}</td>
@@ -119,7 +124,14 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="empty-state">Todavía no hay películas.</td>
+                @if (movies().length === 0) {
+                  <td colspan="6" class="empty-state">Todavía no hay películas.</td>
+                } @else {
+                  <td colspan="6" class="empty-state">
+                    <p>Ninguna película coincide con «{{ query().trim() }}».</p>
+                    <button type="button" class="btn btn-secondary btn-clear-search" (click)="query.set('')">Limpiar búsqueda</button>
+                  </td>
+                }
               </tr>
             }
           </tbody>

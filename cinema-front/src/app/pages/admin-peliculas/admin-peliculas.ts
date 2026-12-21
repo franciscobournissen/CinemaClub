@@ -9,11 +9,13 @@ import { extractErrorMessage } from '../../models/api-error.model';
 import { PosterComponent } from '../../shared/poster/poster';
 import { RowAction, RowActionsMenuComponent } from '../../shared/row-actions/row-actions-menu';
 import { CompactViewport } from '../../shared/viewport/compact-viewport';
+import { SearchBoxComponent } from '../../shared/search-box/search-box';
+import { buildSearchIndex, searchIndex } from '../../utils/movie-search';
 
 @Component({
   selector: 'app-admin-peliculas',
   standalone: true,
-  imports: [ConfirmDialogComponent, PosterComponent, RowActionsMenuComponent],
+  imports: [ConfirmDialogComponent, PosterComponent, RowActionsMenuComponent, SearchBoxComponent],
   templateUrl: './admin-peliculas.html',
   styleUrls: ['./admin-peliculas.css']
 })
@@ -37,6 +39,13 @@ export class AdminPeliculasComponent implements OnInit {
   }
 
   movies = signal<Movie[]>([]);
+
+  /** Text typed in the search box; survives create/edit/delete/poster operations. */
+  query = signal('');
+  /** Built once per movies list, never per keystroke. */
+  private index = computed(() => buildSearchIndex(this.movies(), m => m.title));
+  visibleMovies = computed(() => searchIndex(this.index(), this.query()));
+
   formOpen = signal(false);
   loading = signal(true);
   loadError = signal(false);
