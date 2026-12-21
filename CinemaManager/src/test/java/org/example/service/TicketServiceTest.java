@@ -64,6 +64,35 @@ class TicketServiceTest {
     }
 
     @Test
+    void myTicketsCarryTheFunctionShowtimeAndThePoster() {
+        function.getMovie().setPosterUrl("https://image.tmdb.org/t/p/w342/dune.jpg");
+        org.springframework.test.util.ReflectionTestUtils.setField(function, "id", 7L);
+        Ticket t = new Ticket(user, function, 3, 4, 100);
+        t.setPurchaseDate(NOW.minusDays(2));
+        when(ticketRepository.findByUserId(1L)).thenReturn(List.of(t));
+
+        TicketResponseDTO dto = service.getTicketsByUser(1L).get(0);
+
+        assertEquals(7L, dto.functionId());
+        assertEquals(NOW.plusHours(1), dto.functionStartTime());
+        assertEquals("https://image.tmdb.org/t/p/w342/dune.jpg", dto.posterUrl());
+        // The fields that were already there keep their meaning.
+        assertEquals("Dune", dto.movieTitle());
+        assertEquals("Sala A", dto.roomName());
+        assertEquals(3, dto.rowNumber());
+        assertEquals(4, dto.colNumber());
+        assertEquals(NOW.minusDays(2), dto.purchaseDate());
+    }
+
+    @Test
+    void myTicketsHaveANullPosterWhenTheMovieHasNone() {
+        Ticket t = new Ticket(user, function, 1, 1, 100);
+        when(ticketRepository.findByUserId(1L)).thenReturn(List.of(t));
+
+        assertNull(service.getTicketsByUser(1L).get(0).posterUrl());
+    }
+
+    @Test
     void revenueQueriesUseSnapshotWithFallback() throws Exception {
         for (String m : new String[]{"sumRevenue", "findMovieSales", "findDailySalesSince"}) {
             var method = java.util.Arrays.stream(TicketRepository.class.getMethods())
