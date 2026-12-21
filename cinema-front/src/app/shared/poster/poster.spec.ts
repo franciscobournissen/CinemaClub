@@ -70,4 +70,13 @@ describe('PosterComponent', () => {
     expect(box.classList.contains('poster-xl')).toBe(true);
     expect(box.classList.contains('poster-lg')).toBe(false);
   });
+
+  it('supports a fill size that stretches the poster to its container', () => {
+    const { el, set } = render({ url: null, title: 'X' });
+    set('size', 'fill');
+    expect(el.querySelector('.poster')!.classList.contains('poster-fill')).toBe(true);
+    expect(el.classList.contains('fill')).toBe(true);
+    set('size', 'md');
+    expect(el.classList.contains('fill')).toBe(false);
+  });
 });
