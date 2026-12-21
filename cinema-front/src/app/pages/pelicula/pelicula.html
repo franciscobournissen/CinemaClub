@@ -46,6 +46,9 @@
               </div>
             }
             @default {
+              @if (groups().length > 0) {
+                <p class="section-hint">Elegí una función para comprar tus entradas.</p>
+              }
               @for (group of groups(); track group.key; let i = $index) {
                 <section class="day" [attr.aria-labelledby]="'dia-' + i">
                   <h3 class="day-title" [id]="'dia-' + i">{{ group.label }}</h3>

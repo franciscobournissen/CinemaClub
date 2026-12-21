@@ -148,6 +148,22 @@ describe('PeliculaComponent', () => {
     expect(hrefs).toEqual(['/tickets?functionId=3']);
   });
 
+  it('tells the user to pick a function only when there are functions to pick', async () => {
+    const withFns = await setup({ functions$: of([fn(1, '2026-12-19T21:00:00')]) });
+    expect(text(withFns.el.querySelector('.section-hint'))).toBe('Elegí una función para comprar tus entradas.');
+  });
+
+  it('does not show the pick-a-function hint while loading, on error or with no functions', async () => {
+    const loading = await setup({ functions$: new Subject() });
+    expect(loading.el.querySelector('.section-hint')).toBeNull();
+    TestBed.resetTestingModule();
+    const failed = await setup({ functions$: throwError(() => new Error('boom')) });
+    expect(failed.el.querySelector('.section-hint')).toBeNull();
+    TestBed.resetTestingModule();
+    const empty = await setup({ functions$: of([fn(1, '2026-12-01T10:00:00')]) });
+    expect(empty.el.querySelector('.section-hint')).toBeNull();
+  });
+
   it('shows the empty state with a link to other movies', async () => {
     const { el } = await setup({ functions$: of([fn(1, '2026-12-01T10:00:00')]) });
     const card = el.querySelector('.card.empty-functions')!;

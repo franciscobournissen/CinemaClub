@@ -4,17 +4,13 @@
 
   <div class="tickets-layout">
     <div class="card selectors">
-      <div class="field">
-        <label for="function-select">Función</label>
-        <select id="function-select" (change)="onFunctionChange($event)">
-          <option value="" [selected]="selectedFunctionId() === null">Elegí una función</option>
-          @for (f of functions(); track f.id) {
-            <option [value]="f.id" [selected]="selectedFunctionId() === f.id">
-              {{ f.movie.title }} · {{ f.room.name | roomLabel }} · {{ f.startTime | date:'short' }}
-            </option>
-          }
-        </select>
-      </div>
+      <app-function-picker
+        [functions]="functions()"
+        [selectedId]="selectedFunctionId()"
+        [status]="functionsStatus()"
+        (functionSelect)="selectFunction($event)"
+        (retry)="retryFunctions()"
+      />
 
       @if (selectedFunction(); as sel) {
         <div class="media-row">
@@ -26,16 +22,6 @@
       @if (unavailableNotice()) {
         <p class="alert alert-error">Esa función ya comenzó o no está disponible. Elegí otra.</p>
       }
-
-      @if (message(); as msg) {
-        <p class="alert" [class.alert-success]="msg.type === 'success'" [class.alert-error]="msg.type === 'error'"
-           [attr.role]="msg.type === 'success' ? 'status' : 'alert'">
-          {{ msg.text }}
-          @if (msg.type === 'success') {
-            <a class="alert-link" routerLink="/mis-tickets">Ver mis tickets</a>
-          }
-        </p>
-      }
     </div>
 
     <div class="card seat-panel">
@@ -46,37 +32,12 @@
           <p class="seat-notice">No pudimos cargar los asientos ocupados.</p>
         }
 
-        <div class="seat-scroll">
-          <div class="seat-map">
-            <div class="screen">PANTALLA</div>
-            <div class="seat-grid" [style.--cols]="seatCols().length">
-              @for (row of seatRows(); track row) {
-                <span class="row-label" aria-hidden="true">{{ row }}</span>
-                @for (col of seatCols(); track col) {
-                  <button
-                    type="button"
-                    class="seat"
-                    [class.seat-taken]="isOccupied(row, col)"
-                    [class.seat-selected]="isSelected(row, col)"
-                    [class.seat-off]="isDisabledSeat(row, col)"
-                    [attr.title]="isDisabledSeat(row, col) ? 'Fuera de servicio' : null"
-                    [attr.aria-label]="seatLabel(row, col)"
-                    [attr.aria-pressed]="isOccupied(row, col) || isDisabledSeat(row, col) ? null : isSelected(row, col)"
-                    [disabled]="isOccupied(row, col) || isDisabledSeat(row, col)"
-                    (click)="toggleSeat(row, col)"
-                  >{{ col }}</button>
-                }
-              }
-            </div>
-          </div>
-        </div>
-
-        <div class="seat-legend">
-          <span><span class="seat-swatch"></span> Libre</span>
-          <span><span class="seat-swatch seat-swatch-selected"></span> Seleccionada</span>
-          <span><span class="seat-swatch seat-swatch-taken"></span> Ocupada</span>
-          <span><span class="seat-swatch seat-swatch-off"></span> Fuera de servicio</span>
-        </div>
+        <app-seat-map
+          [room]="func.room"
+          [occupied]="occupiedSeats()"
+          [selected]="selected()"
+          (seatToggle)="onSeatToggle($event)"
+        />
 
         <div class="summary">
           <p class="summary-line">Precio por entrada: <strong class="summary-price">{{ func.price | price }}</strong></p>
@@ -93,23 +54,41 @@
             </ul>
             <button type="button" class="btn-link" (click)="clearSelection()">Limpiar selección</button>
           }
-          <p class="summary-line">
-            {{ selectedCount() }} {{ selectedCount() === 1 ? 'entrada' : 'entradas' }} ·
-            Subtotal: <strong class="summary-subtotal">{{ subtotal() | price }}</strong>
-          </p>
         </div>
-
-        <button
-          class="btn btn-primary buy-btn"
-          [disabled]="selectedCount() === 0 || buying()"
-          (click)="confirmPurchase()"
-        >
-          @if (buying()) { Comprando… } @else { {{ buyLabel() }} }
-        </button>
       } @else {
         <p class="empty-state">Elegí una función para ver el mapa de asientos.</p>
       }
     </div>
   </div>
 
+  @if (selectedFunction() || message()) {
+    <div class="buy-bar">
+      @if (message(); as msg) {
+        <p class="alert" [class.alert-success]="msg.type === 'success'" [class.alert-error]="msg.type === 'error'"
+           [attr.role]="msg.type === 'success' ? 'status' : 'alert'">
+          {{ msg.text }}
+          @if (msg.type === 'success') {
+            <a class="alert-link" routerLink="/mis-tickets">Ver mis tickets</a>
+          }
+        </p>
+      }
+      @if (selectedFunction()) {
+        <div class="buy-row">
+          <p class="buy-total">
+            <span class="buy-count">{{ selectedCount() }} {{ selectedCount() === 1 ? 'entrada' : 'entradas' }}</span>
+            <strong class="summary-subtotal">{{ subtotal() | price }}</strong>
+          </p>
+          <button
+            type="button"
+            class="btn btn-primary buy-btn"
+            [attr.aria-label]="selectedCount() > 0 ? buyLabel() : null"
+            [disabled]="selectedCount() === 0 || buying()"
+            (click)="confirmPurchase()"
+          >
+            @if (buying()) { Comprando… } @else { Comprar }
+          </button>
+        </div>
+      }
+    </div>
+  }
 </section>

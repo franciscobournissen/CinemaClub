@@ -1,0 +1,35 @@
+@if (canZoom()) {
+  <button type="button" class="zoom-btn" (click)="toggleZoom()">{{ zoomed() ? 'Ver sala completa' : 'Acercar mapa' }}</button>
+}
+
+<div class="seat-scroll" [class.zoomed]="zoomed()" #scroll>
+  <div class="seat-map" [style.--cols]="cols()">
+    <div class="screen">PANTALLA</div>
+    <div class="seat-grid">
+      @for (row of rows(); track row) {
+        <span class="row-label" aria-hidden="true">{{ row }}</span>
+        @for (col of colList(); track col) {
+          <button
+            type="button"
+            class="seat"
+            [class.seat-taken]="isOccupied(row, col)"
+            [class.seat-selected]="isSelected(row, col)"
+            [class.seat-off]="isDisabledSeat(row, col)"
+            [attr.title]="isDisabledSeat(row, col) ? 'Fuera de servicio' : null"
+            [attr.aria-label]="seatLabel(row, col)"
+            [attr.aria-pressed]="isOccupied(row, col) || isDisabledSeat(row, col) ? null : isSelected(row, col)"
+            [disabled]="isOccupied(row, col) || isDisabledSeat(row, col)"
+            (click)="seatToggle.emit({ row, col })"
+          >{{ col }}</button>
+        }
+      }
+    </div>
+  </div>
+</div>
+
+<div class="seat-legend">
+  <span><span class="seat-swatch"></span> Libre</span>
+  <span><span class="seat-swatch seat-swatch-selected"></span> Seleccionada</span>
+  <span><span class="seat-swatch seat-swatch-taken"></span> Ocupada</span>
+  <span><span class="seat-swatch seat-swatch-off"></span> Fuera de servicio</span>
+</div>
