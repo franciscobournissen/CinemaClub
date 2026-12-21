@@ -39,6 +39,11 @@ describe('AdminLayoutComponent', () => {
     expect(hrefs).toEqual(expect.arrayContaining(['/admin', '/admin/peliculas', '/admin/funciones', '/admin/salas', '/admin/usuarios']));
     expect(el.textContent).toContain('Francisco');
   });
+
+  it('names the first section «Panel» (Spanish, like the rest of the menu)', () => {
+    const labels = Array.from(render().querySelectorAll('nav a')).map(a => a.textContent!.trim());
+    expect(labels).toEqual(['Panel', 'Películas', 'Funciones', 'Salas', 'Usuarios']);
+  });
 });
 
 describe('AdminLayoutComponent brand logo', () => {

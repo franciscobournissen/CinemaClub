@@ -69,6 +69,19 @@ describe('Dashboard DOM through subcomponents', () => {
     expect(el.querySelector('.card-link')!.getAttribute('href')).toBe('/admin/peliculas');
   });
 
+  it('shows the real poster of each movie, or the shared placeholder when it has none', () => {
+    const el = render();
+    // The fixture movie has no posterUrl: the shared poster component draws its placeholder.
+    expect(el.querySelector('.movie-item app-poster svg[role="img"]')!.getAttribute('aria-label')).toBe('Sin poster disponible para Dune');
+    expect(el.querySelector('.movie-item .poster-md')).not.toBeNull();
+    // The old text-on-gradient box that cut long titles is gone.
+    expect(el.querySelector('.movie-item span')).toBeNull();
+  });
+
+  it('titles the page «Panel general»', () => {
+    expect(render().querySelector('h1')!.textContent!.trim()).toBe('Panel general');
+  });
+
   it('renders the headline numbers and summary rows', () => {
     const el = render();
     const kpis = Array.from(el.querySelectorAll('.kpi')).map(k => k.textContent!.replace(/\s+/g, ' ').trim());

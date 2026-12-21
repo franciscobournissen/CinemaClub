@@ -52,6 +52,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  min-width: 0;
   font-weight: 600;
 }
 
@@ -93,6 +94,7 @@
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-md) var(--space-lg);
+  min-height: 44px;
   color: var(--color-text);
   text-decoration: none;
   border-radius: var(--radius-sm) 0 0 var(--radius-sm);
@@ -157,9 +159,39 @@
 }
 
 .topbar-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--color-accent);
   text-decoration: none;
   font-weight: 600;
+}
+
+.user-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Phone: the brand keeps the first row and the account actions get their own, so nothing overflows the page. */
+@media (max-width: 560px) {
+  .topbar {
+    flex-wrap: wrap;
+    padding: var(--space-sm) var(--space-md);
+  }
+
+  .topbar-right {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+
+  .user-chip {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }
 
 .topbar-link:hover {
