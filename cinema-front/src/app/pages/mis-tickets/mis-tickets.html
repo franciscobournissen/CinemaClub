@@ -1,35 +1,69 @@
+<ng-template #card let-t let-past="past">
+  @let hasShowtime = !!t.functionStartTime;
+  @let d = dateParts(hasShowtime ? t.functionStartTime : t.purchaseDate);
+  <li class="ticket-row" [class.ticket-past]="past">
+    <time class="ticket-stub" [attr.datetime]="hasShowtime ? t.functionStartTime : t.purchaseDate">
+      <span class="visually-hidden">{{ hasShowtime ? 'Función' : 'Comprada' }} el {{ d.full }}</span>
+      <span class="ticket-caption" aria-hidden="true">{{ hasShowtime ? 'Función' : 'Compra' }}</span>
+      <span class="ticket-day" aria-hidden="true">{{ d.day }}</span>
+      <span class="ticket-month" aria-hidden="true">{{ d.month }}</span>
+      <span class="ticket-date" aria-hidden="true">{{ d.time }}</span>
+    </time>
+    <div class="ticket-main">
+      <div class="ticket-poster" aria-hidden="true">
+        <app-poster size="sm" [url]="t.posterUrl" [title]="t.movieTitle" />
+      </div>
+      <div class="ticket-info">
+        <strong class="ticket-title">{{ t.movieTitle }}</strong>
+        <span class="ticket-room">{{ t.roomName | roomLabel }}</span>
+        <span class="seat-chip">Fila {{ t.rowNumber }} · Asiento {{ t.colNumber }}</span>
+        @if (past && hasShowtime) {
+          <span class="ticket-badge">Finalizada</span>
+        }
+        @if (hasShowtime) {
+          @let p = dateParts(t.purchaseDate);
+          <span class="ticket-purchase">Comprada el <time [attr.datetime]="t.purchaseDate">{{ p.short }}</time></span>
+        }
+      </div>
+    </div>
+  </li>
+</ng-template>
+
 <section>
   <h1 class="page-title">Mis tickets</h1>
-  <p class="page-subtitle">Tus entradas, de la compra más reciente a la más antigua.</p>
+  <p class="page-subtitle">Tus entradas, las funciones más próximas primero.</p>
 
   @if (loading()) {
     <p class="empty-state">Cargando tickets…</p>
   } @else if (error()) {
     <p class="alert alert-error">No pudimos cargar tus tickets.</p>
-  } @else {
+  } @else if (!upcoming().length && !past().length) {
     <ul class="ticket-list">
-      @for (t of sortedTickets(); track t.ticketId) {
-        @let d = dateParts(t.purchaseDate);
-        <li class="ticket-row">
-          <time class="ticket-stub" [attr.datetime]="t.purchaseDate">
-            <span class="visually-hidden">Comprada el {{ d.full }}</span>
-            <span class="ticket-caption" aria-hidden="true">Compra</span>
-            <span class="ticket-day" aria-hidden="true">{{ d.day }}</span>
-            <span class="ticket-month" aria-hidden="true">{{ d.month }}</span>
-            <span class="ticket-date" aria-hidden="true">{{ d.time }}</span>
-          </time>
-          <div class="ticket-main">
-            <strong class="ticket-title">{{ t.movieTitle }}</strong>
-            <span class="ticket-room">{{ t.roomName | roomLabel }}</span>
-            <span class="seat-chip">Fila {{ t.rowNumber }} · Asiento {{ t.colNumber }}</span>
-          </div>
-        </li>
-      } @empty {
-        <li class="empty-state">
-          Todavía no compraste entradas.
-          <a routerLink="/">Ver la cartelera</a>
-        </li>
-      }
+      <li class="empty-state">
+        Todavía no compraste entradas.
+        <a routerLink="/">Ver la cartelera</a>
+      </li>
     </ul>
+  } @else {
+    @if (upcoming().length) {
+      <section class="ticket-group" aria-labelledby="tickets-upcoming">
+        <h2 id="tickets-upcoming" class="ticket-group-title">Próximas</h2>
+        <ul class="ticket-list">
+          @for (t of upcoming(); track t.ticketId) {
+            <ng-container *ngTemplateOutlet="card; context: { $implicit: t, past: false }" />
+          }
+        </ul>
+      </section>
+    }
+    @if (past().length) {
+      <section class="ticket-group" aria-labelledby="tickets-past">
+        <h2 id="tickets-past" class="ticket-group-title">Pasadas</h2>
+        <ul class="ticket-list">
+          @for (t of past(); track t.ticketId) {
+            <ng-container *ngTemplateOutlet="card; context: { $implicit: t, past: true }" />
+          }
+        </ul>
+      </section>
+    }
   }
 </section>
