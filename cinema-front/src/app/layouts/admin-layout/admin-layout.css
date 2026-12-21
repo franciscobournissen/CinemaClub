@@ -48,14 +48,6 @@
   letter-spacing: 0.06em;
 }
 
-.user-chip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-  font-weight: 600;
-}
-
 .user-avatar {
   width: 36px;
   height: 36px;
@@ -154,21 +146,9 @@
     cursor: pointer;
   }
 
-  .menu-toggle[aria-expanded='true'] {
-    color: var(--color-accent);
-  }
-
   .menu-current {
     flex: 1;
     text-align: left;
-  }
-
-  .chevron {
-    transition: transform 0.22s ease;
-  }
-
-  .menu-toggle[aria-expanded='true'] .chevron {
-    transform: rotate(180deg);
   }
 
   /* 0fr -> 1fr animates the height without measuring; visibility keeps closed links out of the tab order. */
@@ -208,8 +188,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav-wrap,
-  .chevron {
+  .nav-wrap {
     transition: none;
   }
 }
@@ -217,13 +196,15 @@
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-sm);
 }
 
 .topbar-link {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-sm);
   min-height: 44px;
+  padding: 0 var(--space-sm);
   color: var(--color-accent);
   text-decoration: none;
   font-weight: 600;
@@ -236,23 +217,23 @@
   white-space: nowrap;
 }
 
-/* Account menu: avatar toggle with an animated panel. Only on phones; desktop keeps the inline actions. */
+/* Account menu: avatar + name toggle with an animated panel that holds «Salir». */
 .account {
-  display: none;
   position: relative;
 }
 
 .account-toggle {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
+  gap: var(--space-sm);
+  min-height: 44px;
+  padding: 0 var(--space-sm) 0 var(--space-xs);
+  border: 1px solid transparent;
+  border-radius: 999px;
   background: none;
+  color: var(--color-text);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -265,10 +246,12 @@
   z-index: 200;
   top: calc(100% + var(--space-xs));
   right: 0;
-  min-width: 220px;
+  min-width: 200px;
 }
 
+/* On desktop the toggle already shows the name. */
 .account-name {
+  display: none;
   margin: 0;
   padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--color-border);
@@ -276,21 +259,33 @@
   overflow-wrap: anywhere;
 }
 
-/* Phone: brand on the left, account avatar on the right; the inline actions give way to the menu. */
+/* Phone: icon-only «Ver cartelera» (its text stays for screen readers) and avatar-only account toggle. */
 @media (max-width: 560px) {
   .topbar {
     padding: var(--space-sm) var(--space-md);
   }
 
-  .topbar-right {
+  .topbar-link {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .account-toggle {
+    padding: 0;
+    border-width: 2px;
+    border-radius: 50%;
+  }
+
+  .account-toggle .user-name,
+  .account-toggle .chevron {
     display: none;
   }
 
-  .account {
+  .account-name {
     display: block;
   }
 }
-
 
 .topbar-link:hover {
   text-decoration: underline;

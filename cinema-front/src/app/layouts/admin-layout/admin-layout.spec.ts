@@ -155,27 +155,37 @@ describe('AdminLayoutComponent account menu (phones)', () => {
     return { fixture, el, toggle, panel, logout };
   }
 
-  it('shows only the avatar as a labelled, collapsed toggle', () => {
+  it('shows the avatar and name as a labelled, collapsed account toggle', () => {
     const { toggle, panel } = setup();
     expect(toggle().getAttribute('aria-label')).toBe('Cuenta de Francisco');
     expect(toggle().getAttribute('aria-haspopup')).toBe('menu');
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
     expect(toggle().getAttribute('aria-controls')).toBe(panel().id);
-    expect(toggle().textContent!.trim()).toBe('F');
+    expect(toggle().querySelector('.user-avatar')!.textContent!.trim()).toBe('F');
+    expect(toggle().querySelector('.user-name')!.textContent!.trim()).toBe('Francisco');
     expect(panel().classList.contains('open')).toBe(false);
   });
 
-  it('opens with the name, «Ver cartelera» and «Salir»', () => {
-    const { fixture, toggle, panel } = setup();
+  it('keeps «Ver cartelera» outside the account menu, next to it', () => {
+    const { el, panel } = setup();
+    const link = el.querySelector<HTMLAnchorElement>('.topbar-right > a.topbar-link')!;
+    expect(link.getAttribute('href')).toBe('/');
+    expect(link.textContent).toContain('Ver cartelera');
+    expect(panel().textContent).not.toContain('Ver cartelera');
+  });
+
+  it('opens with the name and a single action: «Salir»', () => {
+    const { fixture, el, toggle, panel } = setup();
     toggle().click();
     fixture.detectChanges();
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
     expect(panel().classList.contains('open')).toBe(true);
     expect(panel().querySelector('.account-name')!.textContent).toContain('Francisco');
-    const link = panel().querySelector<HTMLAnchorElement>('a[role="menuitem"]')!;
-    expect(link.textContent!.trim()).toBe('Ver cartelera');
-    expect(link.getAttribute('href')).toBe('/');
-    expect(panel().querySelector('button[role="menuitem"]')!.textContent!.trim()).toBe('Salir');
+    const items = Array.from(panel().querySelectorAll('[role="menuitem"]'));
+    expect(items.map(i => i.textContent!.trim())).toEqual(['Salir']);
+    // No second, inline «Salir» left in the top bar.
+    const salirButtons = Array.from(el.querySelectorAll('button')).filter(b => b.textContent!.trim() === 'Salir');
+    expect(salirButtons).toHaveLength(1);
   });
 
   it('logs out from the menu and closes it', () => {

@@ -483,3 +483,31 @@ td.actions > * + * {
     transition: none;
   }
 }
+
+/* Chevron de botones que despliegan algo: gira al abrir (aria-expanded). */
+.chevron {
+  transition: transform 0.22s ease;
+}
+
+[aria-expanded='true'] > .chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+/* Texto solo para lectores de pantalla en celular (el ícono lo reemplaza a la vista). */
+@media (max-width: 560px) {
+  .sr-only-phone {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
