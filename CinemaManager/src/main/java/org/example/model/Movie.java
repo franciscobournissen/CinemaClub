@@ -13,7 +13,7 @@ import java.util.List;
 @Table(name = "movies")
 public class Movie {
 
-    @Id // 3. Soy la Primary Key
+    @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
@@ -26,19 +26,19 @@ public class Movie {
     @Column(name = "length_min", nullable = false)
     private int lengthMin;
 
-    /** Géneros (orden de inserción). null solo mientras el body de la request no trajo "genres". */
+    /** Genres in insertion order. null only while a request body had no "genres". */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "movie_genres", joinColumns = @JoinColumn(name = "movie_id"))
     @OrderColumn(name = "position")
     @Column(name = "genre", nullable = false, length = 50)
     private List<String> genres;
 
-    /** Columna legada movies.genre: siempre existe, pero la migración la vacía; nunca se expone. */
+    /** Legacy movies.genre column: still mapped, but data.sql empties it; never exposed. */
     @JsonIgnore
     @Column(name = "genre")
     private String legacyGenre;
 
-    /** Valor de "genre" del JSON legado (solo escritura, no se persiste). */
+    /** "genre" value from the legacy JSON body (write-only, not persisted). */
     @Transient
     @JsonIgnore
     private String legacyGenreInput;
@@ -72,15 +72,15 @@ public class Movie {
     public int getLengthMin() { return lengthMin; }
     public void setLengthMin(int lengthMin) { this.lengthMin = lengthMin; }
 
-    /** Siempre un array (vacío si no hay géneros). */
+    /** Never null: empty when there are no genres. */
     public List<String> getGenres() { return genres == null ? Collections.emptyList() : genres; }
     public void setGenres(List<String> genres) { this.genres = genres; }
 
-    /** Compatibilidad: body legado {"genre":"X"}; solo se usa si "genres" no vino. */
+    /** Backward compatibility: legacy body {"genre":"X"}, used only when "genres" is absent. */
     @JsonSetter("genre")
     public void acceptLegacyGenre(String genre) { this.legacyGenreInput = genre; }
 
-    /** @return true si el body incluyó "genres" (aunque esté vacío). */
+    /** @return true if the body included "genres" (even if empty). */
     public boolean hasGenresList() { return genres != null; }
 
     public String legacyGenreInput() { return legacyGenreInput; }

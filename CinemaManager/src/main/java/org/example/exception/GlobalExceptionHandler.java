@@ -46,7 +46,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDTO> handleIllegalArgument(IllegalArgumentException ex) {
         ErrorResponseDTO error = new ErrorResponseDTO(
                 ex.getMessage(),
-                HttpStatus.BAD_REQUEST.value(), // Devuelve 400
+                HttpStatus.BAD_REQUEST.value(),
                 LocalDateTime.now()
         );
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
@@ -57,7 +57,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDTO> handleIllegalState(IllegalStateException ex) {
         ErrorResponseDTO error = new ErrorResponseDTO(
                 ex.getMessage(),
-                HttpStatus.CONFLICT.value(), // Devuelve 409
+                HttpStatus.CONFLICT.value(),
                 LocalDateTime.now()
         );
         return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
@@ -75,7 +75,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDTO> handleBadCredentials(BadCredentialsException ex) {
         ErrorResponseDTO error = new ErrorResponseDTO(
                 ex.getMessage(),
-                HttpStatus.UNAUTHORIZED.value(), // Devuelve 401
+                HttpStatus.UNAUTHORIZED.value(),
                 LocalDateTime.now()
         );
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);

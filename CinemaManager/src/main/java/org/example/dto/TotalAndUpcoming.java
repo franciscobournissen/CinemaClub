@@ -1,5 +1,5 @@
 package org.example.dto;
 
-/** Resultado de una consulta agrupada: total y cuántos corresponden a funciones futuras. */
+/** Grouped query result: total count and how many belong to upcoming functions. */
 public record TotalAndUpcoming(long total, long upcoming) {
 }

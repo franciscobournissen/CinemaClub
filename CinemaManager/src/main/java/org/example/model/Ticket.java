@@ -28,9 +28,9 @@ public class Ticket {
     private int colNumber;
 
     @Column(name = "purchase_date")
-    private LocalDateTime purchaseDate = LocalDateTime.now(); // Fecha automática
+    private LocalDateTime purchaseDate = LocalDateTime.now();
 
-    // Precio realmente pagado (snapshot al comprar). Nullable: filas previas se rellenan en data.sql.
+    // Price actually paid, captured at purchase. Nullable: older rows are backfilled in data.sql.
     @Column(name = "price_paid")
     private Integer pricePaid;
 
@@ -49,7 +49,6 @@ public class Ticket {
         this.pricePaid = pricePaid;
     }
 
-    // Getters y Setters
     public Integer getPricePaid() { return pricePaid; }
     public void setPricePaid(Integer pricePaid) { this.pricePaid = pricePaid; }
 

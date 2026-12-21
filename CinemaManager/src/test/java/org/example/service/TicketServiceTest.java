@@ -228,8 +228,6 @@ class TicketServiceTest {
         verify(ticketRepository, never()).saveAndFlush(any());
     }
 
-    // ---- getSalesSummary ----
-
     private SalesSummaryDTO summary() {
         return service.getSalesSummary();
     }
@@ -318,8 +316,6 @@ class TicketServiceTest {
         assertEquals(new FunctionOccupancyDTO(3L, "Zero", "Sala C", NOW.plusHours(3), 0, 0, 0.0), up.get(2));
         verify(ticketRepository, times(1)).countByFunctionIds(any());
     }
-
-    // ---- disabled seats ----
 
     @Test
     void buyRejectsDisabledSeat() {

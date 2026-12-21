@@ -1,33 +1,21 @@
--- =====================================================================
---  data.sql - datos de ejemplo (seed) para desarrollo local
---  Motor: PostgreSQL. Spring Boot lo ejecuta en CADA arranque.
+-- Sample data for local development (PostgreSQL). Runs on every startup; requires
+-- spring.sql.init.mode=always and spring.jpa.defer-datasource-initialization=true
+-- so it runs after Hibernate has created the tables.
 --
---  Requiere en application.properties:
---    spring.sql.init.mode=always
---    spring.jpa.defer-datasource-initialization=true
---  (la segunda hace que este script corra DESPUES de que Hibernate
---   cree/actualice las tablas con ddl-auto=update)
---
---  Es idempotente: usa INSERT ... ON CONFLICT DO NOTHING (sin objetivo),
---  asi que ante CUALQUIER restriccion unica (id, email, asiento por
---  funcion, etc.) la fila se omite en vez de romper el arranque.
---  Se puede reiniciar la app sin duplicar filas.
---  Pensado para una base vacia; sobre una base con datos propios solo
---  agrega lo que no choque.
---  Al final reajusta las secuencias de identidad para que los proximos
---  INSERT generados por la app no choquen con los ids fijos del seed.
---
---  NOTA: los passwords van hasheados con BCrypt (ver seccion Usuarios).
--- =====================================================================
+-- Idempotent: INSERT ... ON CONFLICT DO NOTHING (no target) skips a row on ANY unique
+-- violation (id, email, seat per function...) instead of failing startup.
+-- Meant for an empty database; on a populated one it only adds what does not clash.
+-- Identity sequences are realigned at the end so app-generated ids do not collide with
+-- the fixed seed ids. Passwords are BCrypt hashes (see Users).
 
--- ---------- Salas ----------
+-- Rooms
 INSERT INTO cinema_rooms (id, name, total_rows, total_cols) VALUES
   (1, 'Sala 1',    8, 10),
   (2, 'Sala 2',    6,  8),
   (3, 'Sala IMAX', 10, 14)
 ON CONFLICT DO NOTHING;
 
--- ---------- Peliculas ----------
+-- Movies
 INSERT INTO movies (id, title, description, length_min, genre, classification) VALUES
   (1, 'Interstellar',    'Un grupo de exploradores viaja a traves de un agujero de gusano en busca de un nuevo hogar para la humanidad.',        169, 'Ciencia ficcion', 'ATP'),
   (2, 'El Conjuro',      'Los investigadores paranormales Ed y Lorraine Warren asisten a una familia aterrorizada por una presencia.',          112, 'Terror',          '+18'),
@@ -37,40 +25,38 @@ INSERT INTO movies (id, title, description, length_min, genre, classification) V
   (6, 'El Padrino',      'El patriarca de una dinastia del crimen organizado transfiere el control de su imperio a su hijo menor.',           175, 'Drama',           '+16')
 ON CONFLICT DO NOTHING;
 
--- ---------- Migracion: genero unico -> varios generos ----------
--- Copia el genero legado (movies.genre) a movie_genres como lista de un elemento
--- (position 0) y luego vacia la columna legada, asi en los proximos arranques no
--- se vuelve a copiar nada (ni se re-agrega un genero que el usuario ya edito).
--- La PK (movie_id, position) hace idempotente el INSERT.
+-- Migration: single genre -> multiple genres.
+-- Copies the legacy movies.genre into movie_genres as a one-element list (position 0),
+-- then empties the legacy column so later startups neither re-copy nor re-add a genre
+-- the user already edited. The PK (movie_id, position) makes the INSERT idempotent.
 INSERT INTO movie_genres (movie_id, position, genre)
 SELECT id, 0, TRIM(genre) FROM movies WHERE genre IS NOT NULL AND TRIM(genre) <> ''
 ON CONFLICT DO NOTHING;
 UPDATE movies SET genre = NULL WHERE genre IS NOT NULL;
 
--- ---------- Usuarios ----------
--- user 1 es el ADMIN por defecto (gerente); 2 y 3 son clientes de demo.
--- Passwords hasheados con BCrypt. Credenciales de DESARROLLO:
+-- Users
+-- User 1 is the default ADMIN; 2 and 3 are demo clients. Passwords are BCrypt hashes.
+-- DEVELOPMENT credentials:
 --   admin:   gerente@cineastral.test / admin1234
---   clientes: ana@example.com, luca@example.com / demo1234
--- Cambiar la clave del admin antes de cualquier despliegue real.
+--   clients: ana@example.com, luca@example.com / demo1234
+-- Change the admin password before any real deployment.
 INSERT INTO users (id, name, email, password, role) VALUES
   (1, 'Gerente Demo', 'gerente@cineastral.test', '$2y$10$Z9sDmaOK04EOetsUMQ.5veSSQjMIsbOhIPP2uM6hGsb8lUqc1Tk6W', 'ADMIN'),
   (2, 'Ana Gomez',    'ana@example.com',         '$2y$10$xTAgRJX595QG2E36/cRTKeyYOEVO0SpyA8mls4/XenmBqlQUFkPL.', 'CLIENT'),
   (3, 'Luca Perez',   'luca@example.com',        '$2y$10$xTAgRJX595QG2E36/cRTKeyYOEVO0SpyA8mls4/XenmBqlQUFkPL.', 'CLIENT')
 ON CONFLICT DO NOTHING;
 
--- Migracion de bases ya existentes (seed anterior con passwords en texto plano
--- y sin rol). Solo toca filas cuyo password todavia NO es un hash BCrypt:
--- una vez migradas no pisa claves cambiadas despues, pero en una base vieja
--- (todo en texto plano) SI reemplaza el password de las 3 cuentas del seed por
--- las credenciales de desarrollo de arriba.
+-- Migration for existing databases seeded with plain-text passwords and no role.
+-- Only touches rows whose password is not yet a BCrypt hash, so it never overwrites
+-- passwords changed later; on an old all-plain-text database it DOES reset the 3 seed
+-- accounts to the development credentials above.
 UPDATE users SET role = 'ADMIN', password = '$2y$10$Z9sDmaOK04EOetsUMQ.5veSSQjMIsbOhIPP2uM6hGsb8lUqc1Tk6W'
   WHERE email = 'gerente@cineastral.test' AND password NOT LIKE '$2%';
 UPDATE users SET role = 'CLIENT', password = '$2y$10$xTAgRJX595QG2E36/cRTKeyYOEVO0SpyA8mls4/XenmBqlQUFkPL.'
   WHERE email IN ('ana@example.com', 'luca@example.com') AND password NOT LIKE '$2%';
 
--- ---------- Funciones ----------
--- Horarios relativos a "ahora" para que la cartelera siempre muestre funciones futuras.
+-- Functions
+-- Start times are relative to now() so the catalog always shows upcoming functions.
 INSERT INTO cinema_functions (id, movie_id, room_id, start_time, price) VALUES
   (1, 1, 3, date_trunc('day', now()) + interval '1 day'  + interval '20 hours', 4200),
   (2, 1, 1, date_trunc('day', now()) + interval '2 days' + interval '22 hours', 3500),
@@ -81,9 +67,9 @@ INSERT INTO cinema_functions (id, movie_id, room_id, start_time, price) VALUES
   (7, 6, 1, date_trunc('day', now()) + interval '5 days' + interval '20 hours', 3500)
 ON CONFLICT DO NOTHING;
 
--- ---------- Tickets (asientos ya vendidos) ----------
--- Dejan la funcion 1 con la fila 5 parcialmente ocupada, util para probar
--- el manejo optimista de asientos ocupados y la vista "Mis entradas" de Ana.
+-- Tickets (already sold seats)
+-- Leaves row 5 of function 1 partially taken, to exercise taken-seat handling and
+-- Ana's "my tickets" view.
 INSERT INTO tickets (id, user_id, function_id, "row_number", "col_number", purchase_date) VALUES
   (1, 2, 1, 5, 5, now() - interval '2 days'),
   (2, 2, 1, 5, 6, now() - interval '2 days'),
@@ -91,25 +77,25 @@ INSERT INTO tickets (id, user_id, function_id, "row_number", "col_number", purch
   (4, 2, 3, 2, 3, now() - interval '6 hours')
 ON CONFLICT DO NOTHING;
 
--- ---------- Reajuste de secuencias de identidad ----------
--- Necesario porque insertamos ids explicitos: sin esto, el proximo INSERT
--- de la app reutilizaria id=1 y fallaria por clave duplicada.
+-- Realign identity sequences
+-- Needed because the seed inserts explicit ids: otherwise the app's next INSERT would
+-- reuse id=1 and fail on a duplicate key.
 SELECT setval(pg_get_serial_sequence('cinema_rooms',     'id'), COALESCE((SELECT MAX(id) FROM cinema_rooms),     1));
 SELECT setval(pg_get_serial_sequence('movies',           'id'), COALESCE((SELECT MAX(id) FROM movies),           1));
 SELECT setval(pg_get_serial_sequence('users',            'id'), COALESCE((SELECT MAX(id) FROM users),            1));
 SELECT setval(pg_get_serial_sequence('cinema_functions', 'id'), COALESCE((SELECT MAX(id) FROM cinema_functions), 1));
 SELECT setval(pg_get_serial_sequence('tickets',          'id'), COALESCE((SELECT MAX(id) FROM tickets),          1));
 
--- ---------- Backfill del precio pagado ----------
--- Solo rellena NULLs (tickets previos a la columna y los del seed): nunca pisa un valor ya guardado,
--- asi un cambio posterior de precio de la funcion no se "deshace" al reiniciar.
+-- Backfill price_paid
+-- Only fills NULLs (tickets predating the column, and seed tickets); never overwrites a
+-- stored value, so a later function price change is not undone on restart.
 UPDATE tickets SET price_paid = (SELECT f.price FROM cinema_functions f WHERE f.id = tickets.function_id)
 WHERE price_paid IS NULL;
 
--- ---------- Garantia de admin ----------
--- Si la base ya tenia otro usuario con id 1, el INSERT de arriba omitio al gerente
--- (ON CONFLICT por id). Despues del reajuste de secuencias, lo crea con un id libre.
--- En una base nueva esto no hace nada (el gerente ya existe).
+-- Ensure the admin exists
+-- If another user already had id 1, the INSERT above skipped the manager (ON CONFLICT on id).
+-- After the sequence realignment, this creates it with a free id.
+-- On a fresh database it is a no-op (the manager already exists).
 INSERT INTO users (name, email, password, role)
 SELECT 'Gerente Demo', 'gerente@cineastral.test', '$2y$10$Z9sDmaOK04EOetsUMQ.5veSSQjMIsbOhIPP2uM6hGsb8lUqc1Tk6W', 'ADMIN'
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = 'gerente@cineastral.test');

@@ -167,8 +167,6 @@ class AuthServiceTest {
                 () -> service.login(new LoginRequest("nadie@example.com", null), IP));
     }
 
-    // ---- login rate limiting ----
-
     private void stubAna() {
         User ana = new User("Ana", "ana@example.com", encoder.encode("demo1234"));
         ana.setId(3L);

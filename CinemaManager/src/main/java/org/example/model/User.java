@@ -42,7 +42,6 @@ public class User {
         this.password = password;
     }
 
-    // Getters y Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

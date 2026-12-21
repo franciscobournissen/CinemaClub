@@ -1,5 +1,5 @@
 package org.example.dto;
 
-/** Tickets vendidos de una función (resultado de una consulta agrupada). */
+/** Tickets sold for one function (grouped query result). */
 public record FunctionTicketCount(Long functionId, long ticketsSold) {
 }

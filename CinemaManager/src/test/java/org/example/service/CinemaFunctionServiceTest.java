@@ -52,8 +52,6 @@ class CinemaFunctionServiceTest {
                 assertThrows(IllegalArgumentException.class, () -> service.getOccupiedSeats(9L)).getMessage());
     }
 
-    // ---- validation / create / check / delete ----
-
     private final LocalDateTime base = LocalDateTime.now().plusDays(10).withHour(18).withMinute(0).withSecond(0).withNano(0);
 
     private Movie movie(long id, String title, int len) {
@@ -378,8 +376,6 @@ class CinemaFunctionServiceTest {
         }
     }
 
-    // ---- delete impact ----
-
     @Test
     void impactUnknownIsEmpty() {
         when(functionRepository.findById(5L)).thenReturn(Optional.empty());
@@ -403,8 +399,6 @@ class CinemaFunctionServiceTest {
         verify(ticketRepository, never()).deleteByFunctionId(any());
         verify(functionRepository, never()).deleteById(any());
     }
-
-    // ---- edit ----
 
     private CinemaFunction fn(long id, Movie m, CinemaRoom r, LocalDateTime start, int price) {
         CinemaFunction f = new CinemaFunction(m, r, start, price);
@@ -618,8 +612,6 @@ class CinemaFunctionServiceTest {
         assertTrue(r.errors().isEmpty());
         verify(ticketRepository, never()).countByFunctionId(any());
     }
-
-    // ---- lengthening a movie ----
 
     private CinemaFunction fn(long id, Movie m, CinemaRoom r, LocalDateTime start) {
         CinemaFunction f = existing(m, r, start);

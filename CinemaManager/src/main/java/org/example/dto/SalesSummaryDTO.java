@@ -4,11 +4,11 @@ import java.util.List;
 
 public record SalesSummaryDTO(
         long ticketsSold,
-        long totalRevenue,          // suma del precio actual de la función de cada ticket vendido
-        double averageOccupancy,    // % de asientos vendidos sobre el total de asientos de todas las funciones (0 a 100)
+        long totalRevenue,          // sum of the price paid per ticket (function price if none recorded)
+        double averageOccupancy,    // % of seats sold over all seats of all functions (0-100)
         List<RoomOccupancyDTO> rooms,
-        List<MovieSalesDTO> topMovies,                 // hasta 5 películas con ventas
-        List<DailySalesDTO> dailySales,                // últimos 7 días incluyendo hoy, del más antiguo al más reciente
-        List<FunctionOccupancyDTO> upcomingFunctions   // próximas 8 funciones
+        List<MovieSalesDTO> topMovies,                 // up to 5 movies with sales
+        List<DailySalesDTO> dailySales,                // last 7 days including today, oldest first
+        List<FunctionOccupancyDTO> upcomingFunctions   // next 8 functions
 ) {
 }

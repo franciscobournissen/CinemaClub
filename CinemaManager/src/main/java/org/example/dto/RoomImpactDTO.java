@@ -1,5 +1,5 @@
 package org.example.dto;
 
-/** Lo que se perdería al eliminar una sala (solo lectura, para la advertencia de la UI). */
+/** What deleting a room would remove (read-only, backs the UI warning). */
 public record RoomImpactDTO(long functions, long upcomingFunctions, long ticketsSold, long upcomingTicketsSold) {
 }

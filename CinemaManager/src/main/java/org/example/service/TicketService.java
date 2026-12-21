@@ -44,8 +44,8 @@ public class TicketService {
     public Ticket buyTicket(Long userId, Long functionId, int row, int col) {
 
         String occupiedMsg = "¡Bloqueado! El asiento Fila " + row + " Columna " + col + " ya está ocupado para esta función.";
-        // Una función que ya empezó (o terminó) no se puede comprar; gana sobre "asiento ocupado".
-        // Si la función no existe se sigue con el orden de siempre (ocupado -> usuario -> función).
+        // A function that already started (or ended) cannot be bought; this wins over "seat taken".
+        // If the function does not exist, the usual order applies (taken -> user -> function).
         functionRepository.findById(functionId).ifPresent(f -> {
             if (!f.getStartTime().isAfter(LocalDateTime.now(clock))) {
                 throw new IllegalStateException("La función de «" + f.getMovie().getTitle() + "» ya comenzó ("
@@ -78,8 +78,8 @@ public class TicketService {
         try {
             return ticketRepository.saveAndFlush(newTicket);
         } catch (DataIntegrityViolationException e) {
-            // Carrera: otro request vendió el mismo asiento entre el chequeo y el insert.
-            // Se registra la causa real por si fuera otra violación de integridad distinta.
+            // Race: another request sold the same seat between the check and the insert.
+            // The real cause is logged in case it is a different integrity violation.
             log.warn("Violación de integridad al vender asiento (función {}, fila {}, col {}): {}",
                     functionId, row, col, e.getMostSpecificCause().getMessage());
             // The same exception also covers a foreign-key violation when the function (or the user) was deleted
@@ -148,7 +148,7 @@ public class TicketService {
         );
     }
 
-    // Ingreso por película = precio ACTUAL de la función de cada ticket (igual que totalRevenue).
+    // Per-movie revenue uses the same definition as totalRevenue (price paid, function price as fallback).
     private List<org.example.dto.MovieSalesDTO> topMovies() {
         return ticketRepository.findMovieSales().stream()
                 .filter(m -> m.ticketsSold() > 0)
@@ -159,7 +159,7 @@ public class TicketService {
                 .toList();
     }
 
-    // Últimos 7 días calendario incluyendo hoy, del más antiguo al más reciente, con ceros en días sin ventas.
+    // Last 7 calendar days including today, oldest first, zero-filled for days without sales.
     private List<org.example.dto.DailySalesDTO> dailySales() {
         LocalDate today = LocalDate.now(clock);
         LocalDate first = today.minusDays(6);
@@ -192,7 +192,7 @@ public class TicketService {
                 .toList();
     }
 
-    // Porcentaje con un decimal; 0 si no hay asientos (evita dividir por cero).
+    // Percentage with one decimal; 0 when there are no seats (avoids dividing by zero).
     private double percentage(long part, long total) {
         if (total == 0) {
             return 0;
