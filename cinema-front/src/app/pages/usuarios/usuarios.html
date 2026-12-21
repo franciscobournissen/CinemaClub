@@ -73,7 +73,7 @@
           <thead>
             <tr>
               <th>Nombre</th>
-              <th>Email</th>
+              <th class="col-secondary">Email</th>
               <th>Rol</th>
               <th></th>
             </tr>
@@ -81,8 +81,8 @@
           <tbody>
             @for (u of users(); track u.id) {
               <tr class="user-row">
-                <td>{{ u.name }}</td>
-                <td>{{ u.email }}</td>
+                <td>{{ u.name }}<span class="user-email-compact">{{ u.email }}</span></td>
+                <td class="col-secondary">{{ u.email }}</td>
                 <td><span class="role-badge" [class.role-admin]="u.role === 'ADMIN'">{{ roleLabel(u.role) }}</span></td>
                 <td class="actions">
                   <button type="button" class="btn btn-secondary btn-edit" [disabled]="saving()" (click)="startEdit(u)">Editar</button>
@@ -100,7 +100,7 @@
   </div>
 
   <app-confirm-dialog idPrefix="confirm" title="¡Atención!" tone="danger" [open]="confirmOpen()" [busy]="saving()" (cancelled)="cancelConfirm()">
-    <p class="dialog-text">Está a punto de editar datos de {{ editing()?.role === 'ADMIN' ? 'un administrador' : 'clientes' }}. ¿Estás seguro?</p>
+    <p class="dialog-text">Estás por editar datos de {{ editing()?.role === 'ADMIN' ? 'un administrador' : 'clientes' }}. ¿Querés continuar?</p>
     <ul class="dialog-changes">
       @for (c of changes(); track c) {
         <li>{{ c }}</li>

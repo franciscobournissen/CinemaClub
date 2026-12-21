@@ -2,9 +2,10 @@
   display: contents;
 }
 
+/* Columns start at the same top so every bar track sits at the same height, whatever the labels do. */
 .chart {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--space-sm);
 }
 
@@ -39,8 +40,11 @@
 }
 
 .chart-label {
+  min-height: 2.4em;
   font-size: var(--text-xs);
   font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
   text-transform: capitalize;
 }
 

@@ -144,3 +144,14 @@ describe('auth card brand logo', () => {
     expect(h1.textContent!.trim()).toBe('Cine Astral');
   });
 });
+
+describe('auth card layout', () => {
+  it('uses the centred header and footer treatment', () => {
+    const { el } = setup();
+    const header = el.querySelector('.auth-header')!;
+    expect(header.querySelector('h1.auth-brand')).not.toBeNull();
+    expect(header.querySelector('.page-subtitle')!.textContent!.trim()).toBe('Ingresá a tu cuenta');
+    expect(el.querySelector('.auth-footer a')!.getAttribute('href')).toBe('/registro');
+    expect(el.querySelector('button[type=submit]')!.textContent!.trim()).toBe('Ingresar');
+  });
+});

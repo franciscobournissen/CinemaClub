@@ -2,27 +2,34 @@
   <h1 class="page-title">Mis tickets</h1>
   <p class="page-subtitle">Tus entradas, de la compra más reciente a la más antigua.</p>
 
-  <div class="card">
-    @if (loading()) {
-      <p class="empty-state">Cargando tickets…</p>
-    } @else if (error()) {
-      <p class="alert alert-error">No pudimos cargar tus tickets.</p>
-    } @else {
-      <ul class="ticket-list">
-        @for (t of sortedTickets(); track t.ticketId) {
-          <li class="ticket-row">
-            <strong>{{ t.movieTitle }}</strong>
-            <span>{{ t.roomName | roomLabel }}</span>
-            <span>Fila {{ t.rowNumber }}, Asiento {{ t.colNumber }}</span>
-            <span class="ticket-date">{{ t.purchaseDate | date:'short' }}</span>
-          </li>
-        } @empty {
-          <li class="empty-state">
-            Todavía no compraste entradas.
-            <a routerLink="/">Ver la cartelera</a>
-          </li>
-        }
-      </ul>
-    }
-  </div>
+  @if (loading()) {
+    <p class="empty-state">Cargando tickets…</p>
+  } @else if (error()) {
+    <p class="alert alert-error">No pudimos cargar tus tickets.</p>
+  } @else {
+    <ul class="ticket-list">
+      @for (t of sortedTickets(); track t.ticketId) {
+        @let d = dateParts(t.purchaseDate);
+        <li class="ticket-row">
+          <time class="ticket-stub" [attr.datetime]="t.purchaseDate">
+            <span class="visually-hidden">Comprada el {{ d.full }}</span>
+            <span class="ticket-caption" aria-hidden="true">Compra</span>
+            <span class="ticket-day" aria-hidden="true">{{ d.day }}</span>
+            <span class="ticket-month" aria-hidden="true">{{ d.month }}</span>
+            <span class="ticket-date" aria-hidden="true">{{ d.time }}</span>
+          </time>
+          <div class="ticket-main">
+            <strong class="ticket-title">{{ t.movieTitle }}</strong>
+            <span class="ticket-room">{{ t.roomName | roomLabel }}</span>
+            <span class="seat-chip">Fila {{ t.rowNumber }} · Asiento {{ t.colNumber }}</span>
+          </div>
+        </li>
+      } @empty {
+        <li class="empty-state">
+          Todavía no compraste entradas.
+          <a routerLink="/">Ver la cartelera</a>
+        </li>
+      }
+    </ul>
+  }
 </section>

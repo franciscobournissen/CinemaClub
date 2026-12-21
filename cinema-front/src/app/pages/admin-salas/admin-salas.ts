@@ -5,18 +5,22 @@ import { Subscription } from 'rxjs';
 import { RoomService } from '../../services/room.service';
 import { CinemaRoom, RoomImpact, SeatPosition, MAX_COLS, MAX_NAME, MAX_ROWS } from '../../models/cinema-room.model';
 import { extractErrorMessage } from '../../models/api-error.model';
+import { RowAction, RowActionsMenuComponent } from '../../shared/row-actions/row-actions-menu';
+import { CompactViewport } from '../../shared/viewport/compact-viewport';
 import { roomCapacity } from '../../utils/room-capacity';
 
 @Component({
   selector: 'app-admin-salas',
   standalone: true,
-  imports: [ConfirmDialogComponent],
+  imports: [ConfirmDialogComponent, RowActionsMenuComponent],
   templateUrl: './admin-salas.html',
   styleUrls: ['./admin-salas.css']
 })
 export class AdminSalasComponent implements OnInit {
 
   private roomService = inject(RoomService);
+
+  readonly compact = inject(CompactViewport).compact;
 
   readonly maxRows = MAX_ROWS;
   readonly maxCols = MAX_COLS;
@@ -82,6 +86,19 @@ export class AdminSalasComponent implements OnInit {
     : 0);
 
   roomCapacity = roomCapacity;
+
+  rowActions(_room: CinemaRoom): RowAction[] {
+    const disabled = this.deletingId() !== null || this.saving();
+    return [
+      { id: 'editar', label: 'Editar', disabled },
+      { id: 'eliminar', label: 'Eliminar', tone: 'danger', disabled }
+    ];
+  }
+
+  onRowAction(room: CinemaRoom, id: string) {
+    if (id === 'editar') this.startEdit(room);
+    else if (id === 'eliminar') this.askDelete(room.id);
+  }
 
   disabledCount(room: CinemaRoom): number {
     return room.disabledSeats?.length ?? 0;

@@ -33,8 +33,15 @@ describe('MisTicketsComponent', () => {
     const rows = Array.from(el.querySelectorAll('.ticket-row'));
     expect(rows.map(r => r.querySelector('strong')!.textContent)).toEqual(['Nueva', 'Media', 'Vieja']);
     expect(rows[0].textContent).toContain('Sala 1');
-    expect(rows[0].textContent).toContain('Fila 2, Asiento 5');
-    expect(rows[0].querySelector('.ticket-date')!.textContent!.trim()).not.toBe('');
+    expect(rows[0].textContent).toContain('Fila 2 · Asiento 5');
+    expect(rows[0].querySelector('.seat-chip')!.textContent!.trim()).toBe('Fila 2 · Asiento 5');
+    expect(rows[0].querySelector('time[datetime="2030-03-01T10:00:00"]')).not.toBeNull();
+    expect(rows[0].querySelector('.ticket-day')!.textContent!.trim()).toBe('1');
+    expect(rows[0].querySelector('.ticket-date')!.textContent!.trim()).toBe('10:00');
+    expect(rows[0].querySelector('.visually-hidden')!.textContent!.trim()).toMatch(/^Comprada el /);
+    // The stub date is the purchase date, not the showtime: it must say so.
+    expect(rows[0].querySelector('.ticket-caption')!.textContent!.trim()).toBe('Compra');
+    expect(rows[0].closest('ul')!.querySelectorAll(':scope > li')).toHaveLength(3);
   });
 
   it('shows the empty state with a link to the cartelera', () => {

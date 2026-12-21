@@ -47,13 +47,6 @@
   border-bottom: none;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  justify-content: flex-end;
-}
 
 .genre-entry {
   display: flex;
@@ -92,4 +85,16 @@
 .poster-col {
   width: 1%;
   line-height: 0;
+}
+
+@media (max-width: 767px) {
+  .movies-table th,
+  .movies-table td {
+    padding: var(--space-sm);
+  }
+
+  .movies-table td {
+    overflow-wrap: anywhere;
+  }
+
 }

@@ -72,6 +72,35 @@ describe('UsuariosComponent', () => {
     expect(el.querySelectorAll('.btn-edit')).toHaveLength(2);
   });
 
+  it('marks only the Email column as secondary for phones', () => {
+    const { el } = setup();
+    const heads = Array.from(el.querySelectorAll('thead th'));
+    expect(heads.map(h => h.classList.contains('col-secondary'))).toEqual([false, true, false, false]);
+    for (const row of Array.from(el.querySelectorAll('.user-row'))) {
+      const cells = Array.from(row.querySelectorAll('td'));
+      expect(cells.map(c => c.classList.contains('col-secondary'))).toEqual([false, true, false, false]);
+    }
+  });
+
+  it('keeps the email visible under the name through a compact line', () => {
+    const { el } = setup();
+    const rows = Array.from(el.querySelectorAll('.user-row'));
+    const emails = rows.map(r => r.querySelector('td:first-child .user-email-compact')?.textContent?.trim());
+    expect(emails).toEqual(['ana@x.com', 'root@x.com']);
+  });
+
+  it('keeps a single direct Editar button per row that opens the edit form', () => {
+    const { cmp, fixture, el } = setup();
+    for (const row of Array.from(el.querySelectorAll('.user-row'))) {
+      const buttons = row.querySelectorAll('td.actions button');
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].textContent?.trim()).toBe('Editar');
+    }
+    (el.querySelectorAll('.btn-edit')[1] as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(cmp.editing()?.id).toBe(2);
+    expect(el.textContent).toContain('Editar usuario «Root»');
+  });
+
   it('shows empty state', () => {
     expect(setup({ getUsers: () => of([]) }).el.textContent).toContain('Todavía no hay usuarios.');
   });
@@ -193,7 +222,7 @@ describe('UsuariosComponent', () => {
     expect(d.getAttribute('aria-modal')).toBe('true');
     expect(d.querySelector('#confirm-title')?.textContent).toContain('¡Atención!');
     const text = d.textContent ?? '';
-    expect(text).toContain('Está a punto de editar datos de clientes. ¿Estás seguro?');
+    expect(text).toContain('Estás por editar datos de clientes. ¿Querés continuar?');
     expect(text).toContain('Nombre: Ana → Ana María');
     expect(text).toContain('Email: ana@x.com → am@x.com');
     expect(text).toContain('Rol: Cliente → Administrador');
@@ -208,7 +237,7 @@ describe('UsuariosComponent', () => {
     (el.querySelectorAll('.btn-edit')[1] as HTMLButtonElement).click(); fixture.detectChanges();
     cmp.name.set('Root 2'); fixture.detectChanges();
     cmp.submit(); fixture.detectChanges();
-    expect(dialog(el)?.textContent).toContain('Está a punto de editar datos de un administrador. ¿Estás seguro?');
+    expect(dialog(el)?.textContent).toContain('Estás por editar datos de un administrador. ¿Querés continuar?');
     expect(dialog(el)?.textContent).not.toContain('acceso total al panel de administración');
   });
 

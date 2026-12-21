@@ -7,17 +7,22 @@ import { CLASSIFICATIONS, Movie, MovieImpact } from '../../models/movie.model';
 import { MAX_GENRES, MAX_GENRE_LENGTH, SUGGESTED_GENRES, formatGenres } from '../../utils/genres';
 import { extractErrorMessage } from '../../models/api-error.model';
 import { PosterComponent } from '../../shared/poster/poster';
+import { RowAction, RowActionsMenuComponent } from '../../shared/row-actions/row-actions-menu';
+import { CompactViewport } from '../../shared/viewport/compact-viewport';
 
 @Component({
   selector: 'app-admin-peliculas',
   standalone: true,
-  imports: [ConfirmDialogComponent, PosterComponent],
+  imports: [ConfirmDialogComponent, PosterComponent, RowActionsMenuComponent],
   templateUrl: './admin-peliculas.html',
   styleUrls: ['./admin-peliculas.css']
 })
 export class AdminPeliculasComponent implements OnInit {
 
   private movieService = inject(MovieService);
+
+  /** True on phones: rows show a single actions menu instead of three buttons. */
+  readonly compact = inject(CompactViewport).compact;
 
   readonly classifications = CLASSIFICATIONS;
   readonly suggestedGenres = SUGGESTED_GENRES;
@@ -73,6 +78,22 @@ export class AdminPeliculasComponent implements OnInit {
     });
   }
 
+  /** Items of the per-row actions menu (phones); disabled states mirror the desktop buttons. */
+  rowActions(_m: Movie): RowAction[] {
+    const busy = this.deletingId() !== null || this.saving();
+    return [
+      { id: 'buscar-poster', label: 'Buscar poster', disabled: this.posterBusy() },
+      { id: 'editar', label: 'Editar', disabled: busy },
+      { id: 'eliminar', label: 'Eliminar', tone: 'danger', disabled: busy }
+    ];
+  }
+
+  onRowAction(m: Movie, id: string) {
+    if (id === 'buscar-poster') this.refreshPoster(m.id);
+    else if (id === 'editar') this.openEdit(m.id);
+    else if (id === 'eliminar') this.askDelete(m.id);
+  }
+
   /** Completes the posters of every movie that lacks one, then refreshes the list. */
   backfillPosters() {
     if (this.posterBusy()) return;
@@ -81,7 +102,11 @@ export class AdminPeliculasComponent implements OnInit {
     this.movieService.backfillPosters().subscribe({
       next: (res) => {
         this.posterBusy.set(false);
+        if (res.processed === 0 && res.notFound === 0) {
+          this.message.set({ type: 'success', text: 'Todas las películas ya tienen poster.' });
+        } else {
         this.message.set({ type: 'success', text: `Posters completados: ${res.found} de ${res.processed}. Sin poster: ${res.notFound}.` });
+        }
         // Silent reload (no spinner) so the rows show the new posters.
         this.movieService.getMovies().subscribe({ next: (data) => this.movies.set(data), error: () => {} });
       },
