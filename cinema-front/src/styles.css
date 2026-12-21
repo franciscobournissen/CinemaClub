@@ -373,6 +373,13 @@ h1, .page-title, .dashboard-title, .auth-brand {
   max-width: 100%;
 }
 
+/* Phone: columns marked .col-secondary are hidden (the full table is for the desktop). */
+@media (max-width: 767px) {
+  .col-secondary {
+    display: none;
+  }
+}
+
 /* Editar/Eliminar quedan en una sola línea dentro del área con scroll */
 .table-scroll td.actions {
   flex-wrap: nowrap;

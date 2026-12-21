@@ -121,7 +121,11 @@
   padding: var(--space-lg);
 }
 
-/* Pantallas angostas: el sidebar pasa a una barra horizontal arriba */
+/* Pantallas angostas: el sidebar pasa a un menú desplegable con transición */
+
+.menu-toggle {
+  display: none;
+}
 
 @media (max-width: 860px) {
   .shell-body {
@@ -132,23 +136,81 @@
     flex: none;
     border-right: none;
     border-bottom: 1px solid var(--color-border);
-    padding: var(--space-sm);
-    overflow-x: auto;
+    padding: 0;
+  }
+
+  .menu-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    width: 100%;
+    min-height: 52px;
+    padding: 0 var(--space-md);
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .menu-toggle[aria-expanded='true'] {
+    color: var(--color-accent);
+  }
+
+  .menu-current {
+    flex: 1;
+    text-align: left;
+  }
+
+  .chevron {
+    transition: transform 0.22s ease;
+  }
+
+  .menu-toggle[aria-expanded='true'] .chevron {
+    transform: rotate(180deg);
+  }
+
+  /* 0fr -> 1fr animates the height without measuring; visibility keeps closed links out of the tab order. */
+  .nav-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition: grid-template-rows 0.24s ease, opacity 0.2s ease, visibility 0s linear 0.24s;
+  }
+
+  .nav-wrap.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
   }
 
   .sidebar-nav {
-    flex-direction: row;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 var(--space-sm);
+  }
+
+  .nav-wrap.open .sidebar-nav {
+    padding-bottom: var(--space-sm);
   }
 
   .side-link {
     margin-left: 0;
-    padding: var(--space-sm) var(--space-md);
     border-radius: var(--radius-sm);
-    white-space: nowrap;
   }
 
   .side-link.active {
-    box-shadow: inset 0 -4px 0 var(--color-accent);
+    box-shadow: inset 4px 0 0 var(--color-accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-wrap,
+  .chevron {
+    transition: none;
   }
 }
 

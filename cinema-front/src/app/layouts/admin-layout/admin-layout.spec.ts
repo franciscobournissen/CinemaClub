@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { Component } from '@angular/core';
 
 import { AdminLayoutComponent } from './admin-layout';
 import { SESSION_KEY } from '../../services/auth.service';
@@ -55,5 +56,82 @@ describe('AdminLayoutComponent brand logo', () => {
     expect(img.getAttribute('width')).toBe('36');
     expect(img.getAttribute('height')).toBe('36');
     expect(brand.textContent).toContain('Cine Astral');
+  });
+});
+
+@Component({ standalone: true, template: '' })
+class BlankComponent {}
+
+describe('AdminLayoutComponent section menu (phones)', () => {
+  async function setup(url = '/admin') {
+    localStorage.clear();
+    localStorage.setItem(SESSION_KEY, JSON.stringify(
+      { token: 't', userId: 1, name: 'Francisco', email: 'f@f.com', role: 'ADMIN' }));
+    TestBed.configureTestingModule({
+      imports: [AdminLayoutComponent],
+      providers: [
+        provideRouter([
+          { path: 'admin', component: BlankComponent },
+          { path: 'admin/peliculas', component: BlankComponent },
+          { path: 'admin/usuarios', component: BlankComponent }
+        ]),
+        provideHttpClient(), provideHttpClientTesting()
+      ]
+    });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl(url);
+    const fixture = TestBed.createComponent(AdminLayoutComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = () => el.querySelector<HTMLButtonElement>('.menu-toggle')!;
+    const wrap = () => el.querySelector<HTMLElement>('.nav-wrap')!;
+    return { fixture, router, el, toggle, wrap };
+  }
+
+  it('shows a collapsed toggle that names the current section instead of a scrolling bar', async () => {
+    const { toggle, wrap, el } = await setup('/admin/peliculas');
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().getAttribute('aria-controls')).toBe(wrap().id);
+    expect(toggle().textContent).toContain('Películas');
+    expect(wrap().classList.contains('open')).toBe(false);
+    expect(el.querySelector('nav')).not.toBeNull();
+  });
+
+  it('opens and closes with the toggle', async () => {
+    const { fixture, toggle, wrap } = await setup();
+    toggle().click();
+    fixture.detectChanges();
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(wrap().classList.contains('open')).toBe(true);
+    toggle().click();
+    fixture.detectChanges();
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(wrap().classList.contains('open')).toBe(false);
+  });
+
+  it('closes after navigating and shows the new section', async () => {
+    const { fixture, router, toggle, wrap } = await setup();
+    expect(toggle().textContent).toContain('Panel');
+    toggle().click();
+    fixture.detectChanges();
+    await router.navigateByUrl('/admin/usuarios');
+    fixture.detectChanges();
+    expect(wrap().classList.contains('open')).toBe(false);
+    expect(toggle().textContent).toContain('Usuarios');
+  });
+
+  it('closes on Escape returning the focus to the toggle, and on an outside click', async () => {
+    const { fixture, toggle, wrap } = await setup();
+    toggle().click();
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(wrap().classList.contains('open')).toBe(false);
+    expect(document.activeElement).toBe(toggle());
+    toggle().click();
+    fixture.detectChanges();
+    document.body.click();
+    fixture.detectChanges();
+    expect(wrap().classList.contains('open')).toBe(false);
   });
 });

@@ -21,6 +21,19 @@
 
   <div class="shell-body">
     <aside class="sidebar">
+      <button type="button" class="menu-toggle" aria-controls="admin-nav" [attr.aria-expanded]="menuOpen()" (click)="toggleMenu()">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+        <span class="menu-current">{{ currentLabel() }}</span>
+        <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      <div class="nav-wrap" id="admin-nav" [class.open]="menuOpen()">
       <nav class="sidebar-nav" aria-label="Navegación principal">
         <a class="side-link" routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -75,6 +88,7 @@
           Usuarios
         </a>
       </nav>
+      </div>
     </aside>
 
     <main class="shell-main" id="contenido-principal" tabindex="-1">
