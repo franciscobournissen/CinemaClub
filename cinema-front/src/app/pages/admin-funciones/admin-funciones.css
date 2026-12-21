@@ -88,13 +88,6 @@
   border-radius: 999px;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  justify-content: flex-end;
-}
 
 .diff-before {
   color: var(--color-text-muted);
@@ -113,12 +106,6 @@
     overflow-wrap: anywhere;
   }
 
-  /* A flex <td> stops being a table cell (broken row lines, overlapping content). */
-  .functions-table td.actions {
-    display: table-cell;
-    width: 1%;
-    text-align: right;
-  }
 
   .badge-past {
     display: inline-block;

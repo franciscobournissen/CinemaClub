@@ -47,13 +47,6 @@
   border-bottom: none;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  justify-content: flex-end;
-}
 
 .genre-entry {
   display: flex;
@@ -104,9 +97,4 @@
     overflow-wrap: anywhere;
   }
 
-  .movies-table td.actions {
-    display: table-cell;
-    width: 1%;
-    text-align: right;
-  }
 }

@@ -52,13 +52,6 @@
 }
 .role-badge.role-admin { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
 
-.actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  justify-content: flex-end;
-}
 
 .dialog-changes { padding-left: var(--space-lg); margin: var(--space-md) 0; }
 .dialog-changes li { overflow-wrap: anywhere; }
@@ -77,6 +70,4 @@
     overflow-wrap: anywhere;
   }
   .users-table .btn-edit { min-height: 44px; }
-  /* A flex <td> stops being a table cell (broken row lines). */
-  .users-table td.actions { display: table-cell; width: 1%; text-align: right; }
 }
