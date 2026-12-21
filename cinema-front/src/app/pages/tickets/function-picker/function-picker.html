@@ -1,0 +1,39 @@
+@switch (status()) {
+  @case ('loading') {
+    <p class="empty-state" role="status">Buscando funciones…</p>
+  }
+  @case ('error') {
+    <div class="alert alert-error" role="alert">
+      <p class="alert-text">No pudimos cargar las funciones.</p>
+      <button type="button" class="btn btn-secondary" (click)="retry.emit()">Reintentar</button>
+    </div>
+  }
+  @default {
+    @if (activeGroup(); as active) {
+      <p class="picker-label" id="fp-days-label">Día</p>
+      <div class="days" role="group" aria-label="Día de la función">
+        @for (g of groups(); track g.key) {
+          <button type="button" class="day-chip" [attr.aria-pressed]="g.key === active.key"
+                  (click)="pickDay(g.key)">{{ g.label }}</button>
+        }
+      </div>
+
+      <p class="picker-label" id="fp-functions-label">Función</p>
+      <ul class="functions" aria-labelledby="fp-functions-label">
+        @for (f of active.functions; track f.id) {
+          <li>
+            <button type="button" class="func-option" [attr.aria-pressed]="f.id === selectedId()"
+                    (click)="functionSelect.emit(f.id)">
+              <span class="func-time">{{ timeText(f.startTime) }}</span>
+              <span class="func-title">{{ f.movie.title }}</span>
+              <span class="func-room">{{ f.room.name | roomLabel }}</span>
+              <span class="func-price">{{ f.price | price }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="empty-state">No hay funciones próximas por ahora.</p>
+    }
+  }
+}
