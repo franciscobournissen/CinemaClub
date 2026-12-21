@@ -31,7 +31,7 @@ describe('AdminSalas DOM', () => {
     expect(w.getAttribute('role')).toBe('alert');
     expect(w.classList.contains('tone-danger')).toBe(true);
     expect(w.textContent).toContain('¡Atención! Esta sala tiene 2 funciones programadas');
-    expect(el.querySelector('.delete-question')!.textContent).toContain('¿Desea eliminarla?');
+    expect(el.querySelector('.delete-question')!.textContent).toContain('¿Querés eliminarla?');
     expect(el.querySelector('.btn-confirm-yes')!.textContent!.trim()).toBe('Sí, eliminar');
     expect(el.querySelector('.btn-confirm-no')!.textContent!.trim()).toBe('Cancelar');
 

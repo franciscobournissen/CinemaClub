@@ -20,6 +20,12 @@ describe('CreditosComponent', () => {
     expect(render().textContent).toContain('This product uses the TMDB API but is not endorsed or certified by TMDB.');
   });
 
+  it('marks the English attribution paragraph with lang="en" and keeps it verbatim', () => {
+    const p = render().querySelector('p.tmdb-notice')!;
+    expect(p.getAttribute('lang')).toBe('en');
+    expect(p.textContent!.trim()).toBe('This product uses the TMDB API but is not endorsed or certified by TMDB.');
+  });
+
   it('shows the official logo', () => {
     const img = render().querySelector('img')!;
     expect(img.getAttribute('src')).toBe('/tmdb-logo.svg');

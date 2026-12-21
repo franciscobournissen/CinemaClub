@@ -48,4 +48,16 @@ describe('CuentaComponent', () => {
     btn.click();
     expect(logout).toHaveBeenCalledTimes(1);
   });
+
+  it('gives «Salir» the secondary style and the admin link the primary style', () => {
+    const admin = render('ADMIN');
+    expect(admin.querySelector('a[href="/admin"]')!.classList.contains('btn-primary')).toBe(true);
+    const logout = Array.from(admin.querySelectorAll('button')).find(b => b.textContent!.trim() === 'Salir')!;
+    expect(logout.classList.contains('btn-secondary')).toBe(true);
+    expect(logout.classList.contains('btn-primary')).toBe(false);
+  });
+
+  it('wraps the page in a section', () => {
+    expect(render('CLIENT').querySelector('section > h1.page-title')).not.toBeNull();
+  });
 });

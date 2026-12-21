@@ -100,7 +100,7 @@
   </div>
 
   <app-confirm-dialog idPrefix="confirm" title="¡Atención!" tone="danger" [open]="confirmOpen()" [busy]="saving()" (cancelled)="cancelConfirm()">
-    <p class="dialog-text">Está a punto de editar datos de {{ editing()?.role === 'ADMIN' ? 'un administrador' : 'clientes' }}. ¿Estás seguro?</p>
+    <p class="dialog-text">Estás por editar datos de {{ editing()?.role === 'ADMIN' ? 'un administrador' : 'clientes' }}. ¿Querés continuar?</p>
     <ul class="dialog-changes">
       @for (c of changes(); track c) {
         <li>{{ c }}</li>

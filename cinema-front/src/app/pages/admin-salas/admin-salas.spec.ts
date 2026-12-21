@@ -206,7 +206,7 @@ describe('AdminSalasComponent', () => {
       expect(txt(w)).toContain('¡Atención! Esta sala tiene 3 funciones programadas (2 todavía no empezaron).');
       expect(txt(w)).toContain('Si la eliminás, también se eliminarán esas funciones.');
       expect(txt(w)).not.toContain('entradas');
-      expect(txt(modal()!)).toContain('¿Desea eliminarla?');
+      expect(txt(modal()!)).toContain('¿Querés eliminarla?');
       expect(txt(modal()!)).not.toContain('Esta acción no se puede deshacer.');
     });
 
@@ -262,7 +262,7 @@ describe('AdminSalasComponent', () => {
         deleteRoom: vi.fn(() => of(s1))
       });
       expect(txt(modal()!)).toContain('No pudimos verificar si tiene funciones asignadas. Si continuás, se eliminarán también sus funciones y las entradas vendidas que tengan.');
-      expect(txt(modal()!)).toContain('¿Desea eliminarla?');
+      expect(txt(modal()!)).toContain('¿Querés eliminarla?');
       expect(yes().disabled).toBe(false);
       yes().click();
       fixture.detectChanges();
