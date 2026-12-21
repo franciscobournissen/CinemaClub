@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { TicketsComponent } from './tickets';
 import { FunctionService } from '../../services/function.service';
@@ -32,7 +32,7 @@ function setup(opts: { list?: () => unknown[]; functionId?: string } = {}) {
       ...(opts.functionId
         ? [{ provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({ functionId: opts.functionId })) } }]
         : []),
-      { provide: FunctionService, useValue: { getAllFunctions: () => of(list()), getOccupiedSeats } },
+      { provide: FunctionService, useValue: { getAllFunctions: () => { try { return of(list()); } catch (e) { return throwError(() => e); } }, getOccupiedSeats } },
       { provide: AuthService, useValue: { user: () => ({ userId: 9, name: 'Ana' }) } },
       { provide: TicketService, useValue: { buyTickets } }
     ]
@@ -339,18 +339,30 @@ describe('TicketsComponent multi-seat selection', () => {
     expect(el(fixture).querySelector('.summary-price')!.textContent).toContain('$3.500');
   });
 
-  it('button label is singular/plural and disabled when empty or buying', () => {
+  it('buy button: disabled when empty or buying, accessible name carries count and total', () => {
     const { cmp, fixture, buyTickets } = ready();
     expect(buyBtn(fixture).disabled).toBe(true);
-    expect(buyBtn(fixture).textContent!.trim()).toBe('Elegí tus butacas');
+    expect(buyBtn(fixture).textContent!.trim()).toBe('Comprar');
+    expect(buyBtn(fixture).hasAttribute('aria-label')).toBe(false);
     cmp.toggleSeat(1, 1); fixture.detectChanges();
-    expect(buyBtn(fixture).textContent!.trim()).toBe('Comprar 1 entrada · $3.500');
+    expect(buyBtn(fixture).textContent!.trim()).toBe('Comprar');
+    expect(buyBtn(fixture).getAttribute('aria-label')).toBe('Comprar 1 entrada · $3.500');
     expect(buyBtn(fixture).disabled).toBe(false);
     cmp.toggleSeat(1, 2); fixture.detectChanges();
-    expect(buyBtn(fixture).textContent!.trim()).toBe('Comprar 2 entradas · $7.000');
+    expect(buyBtn(fixture).getAttribute('aria-label')).toBe('Comprar 2 entradas · $7.000');
     buyTickets.mockReturnValue(new Subject());
     cmp.confirmPurchase(); fixture.detectChanges();
     expect(buyBtn(fixture).disabled).toBe(true);
+    expect(buyBtn(fixture).textContent!.trim()).toBe('Comprando…');
+  });
+
+  it('keeps count and subtotal next to the buy button in the pinned bar', () => {
+    const { cmp, fixture } = ready();
+    cmp.toggleSeat(1, 1); cmp.toggleSeat(1, 2); fixture.detectChanges();
+    const bar = el(fixture).querySelector('.buy-bar')!;
+    expect(bar.querySelector('.buy-count')!.textContent!.trim()).toBe('2 entradas');
+    expect(bar.querySelector('.summary-subtotal')!.textContent).toContain('$7.000');
+    expect(bar.querySelector('.buy-btn')).not.toBeNull();
   });
 
   it('chip × and «Limpiar selección» deselect', () => {
@@ -490,5 +502,44 @@ describe('TicketsComponent seat map DOM', () => {
     expect(cmp.selectedCount()).toBe(2);
     seatBtns(fixture)[2].click();
     expect(cmp.selectedCount()).toBe(1);
+  });
+});
+
+describe('TicketsComponent function picker integration', () => {
+  const el = (f: { nativeElement: unknown }) => f.nativeElement as HTMLElement;
+
+  it('does not render the buy bar until a function is selected', () => {
+    const { fixture } = setup();
+    expect(el(fixture).querySelector('.buy-bar')).toBeNull();
+  });
+
+  it('selecting a function in the picker loads its seat map and shows the bar', () => {
+    const { fixture, cmp, getOccupiedSeats } = setup();
+    el(fixture).querySelector<HTMLButtonElement>('.func-option')!.click();
+    fixture.detectChanges();
+    expect(cmp.selectedFunctionId()).toBe(1);
+    expect(getOccupiedSeats).toHaveBeenCalledWith(1);
+    expect(el(fixture).querySelectorAll('button.seat')).toHaveLength(9);
+    expect(el(fixture).querySelector('.buy-bar .buy-btn')).not.toBeNull();
+  });
+
+  it('marks the preselected functionId as pressed in the picker', () => {
+    const { fixture } = setup({ functionId: '2' });
+    const pressed = Array.from(el(fixture).querySelectorAll('.func-option')).map(b => b.getAttribute('aria-pressed'));
+    expect(pressed).toEqual(['false', 'true']);
+  });
+
+  it('reports a failed first load in the picker and recovers on retry', () => {
+    let calls = 0;
+    const { fixture, cmp } = setup({
+      list: () => { if (++calls === 1) throw new Error('boom'); return [fn(1), fn(2)]; }
+    });
+    expect(cmp.functionsStatus()).toBe('error');
+    expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain('No pudimos cargar las funciones');
+    expect(el(fixture).textContent).not.toContain('No hay funciones próximas');
+    el(fixture).querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    fixture.detectChanges();
+    expect(cmp.functionsStatus()).toBe('ready');
+    expect(el(fixture).querySelectorAll('.func-option')).toHaveLength(2);
   });
 });

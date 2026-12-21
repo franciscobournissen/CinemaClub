@@ -80,6 +80,11 @@
   color: var(--color-text);
 }
 
+.section-hint {
+  margin: calc(-1 * var(--space-sm)) 0 var(--space-md);
+  color: var(--color-text-muted);
+}
+
 .day {
   margin-bottom: var(--space-lg);
 }
