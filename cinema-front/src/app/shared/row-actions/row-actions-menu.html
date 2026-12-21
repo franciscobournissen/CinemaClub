@@ -1,0 +1,36 @@
+<button
+  type="button"
+  class="row-actions-trigger"
+  aria-haspopup="menu"
+  [attr.aria-expanded]="isOpen()"
+  [attr.aria-label]="label()"
+  (click)="toggle()"
+>
+  <svg class="dots" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="5" r="2" />
+    <circle cx="12" cy="12" r="2" />
+    <circle cx="12" cy="19" r="2" />
+  </svg>
+</button>
+
+<div
+  class="row-actions-panel"
+  role="menu"
+  [class.open]="isOpen()"
+  [style.top.px]="top()"
+  [style.bottom.px]="bottom()"
+  [style.right.px]="right()"
+  [attr.aria-label]="label()"
+  (keydown)="onMenuKeydown($event)"
+>
+  @for (item of actions(); track item.id) {
+    <button
+      type="button"
+      role="menuitem"
+      class="row-actions-item"
+      [class.danger]="item.tone === 'danger'"
+      [disabled]="item.disabled"
+      (click)="choose(item)"
+    >{{ item.label }}</button>
+  }
+</div>
