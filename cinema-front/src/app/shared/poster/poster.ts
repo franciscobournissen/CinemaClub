@@ -1,6 +1,7 @@
 import { Component, computed, input, signal } from '@angular/core';
 
-export type PosterSize = 'sm' | 'md' | 'lg' | 'xl';
+/** 'fill' stretches to the width of its container (poster grids). */
+export type PosterSize = 'sm' | 'md' | 'lg' | 'xl' | 'fill';
 
 let nextId = 0;
 
@@ -12,7 +13,8 @@ let nextId = 0;
   selector: 'app-poster',
   standalone: true,
   templateUrl: './poster.html',
-  styleUrls: ['./poster.css']
+  styleUrls: ['./poster.css'],
+  host: { '[class.fill]': "size() === 'fill'" }
 })
 export class PosterComponent {
   url = input<string | null | undefined>(null);
