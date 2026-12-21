@@ -422,3 +422,64 @@ td.actions > * + * {
   gap: var(--space-sm);
   margin-top: var(--space-md);
 }
+
+/* Panel flotante de menús (cuenta del admin, acciones por fila): entra con fundido y escala, y sale del orden
+   de tabulación mientras está cerrado. Cada componente solo lo posiciona. */
+.popover {
+  min-width: 190px;
+  max-width: calc(100vw - 2 * var(--space-md));
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-xs);
+  background-color: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.97);
+  transform-origin: top right;
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s;
+}
+
+.popover.open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.popover-item {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.popover-item:hover:not(:disabled),
+.popover-item:focus-visible {
+  background-color: var(--color-surface);
+}
+
+.popover-item.danger {
+  color: var(--color-danger);
+}
+
+.popover-item:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    transition: none;
+  }
+}

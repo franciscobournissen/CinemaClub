@@ -236,25 +236,61 @@
   white-space: nowrap;
 }
 
-/* Phone: the brand keeps the first row and the account actions get their own, so nothing overflows the page. */
+/* Account menu: avatar toggle with an animated panel. Only on phones; desktop keeps the inline actions. */
+.account {
+  display: none;
+  position: relative;
+}
+
+.account-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.account-toggle[aria-expanded='true'] {
+  border-color: var(--color-accent);
+}
+
+.account-panel {
+  position: absolute;
+  z-index: 200;
+  top: calc(100% + var(--space-xs));
+  right: 0;
+  min-width: 220px;
+}
+
+.account-name {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Phone: brand on the left, account avatar on the right; the inline actions give way to the menu. */
 @media (max-width: 560px) {
   .topbar {
-    flex-wrap: wrap;
     padding: var(--space-sm) var(--space-md);
   }
 
   .topbar-right {
-    flex: 1 1 100%;
-    justify-content: space-between;
-    gap: var(--space-sm);
-    min-width: 0;
+    display: none;
   }
 
-  .user-chip {
-    flex: 1 1 auto;
-    justify-content: center;
+  .account {
+    display: block;
   }
 }
+
 
 .topbar-link:hover {
   text-decoration: underline;

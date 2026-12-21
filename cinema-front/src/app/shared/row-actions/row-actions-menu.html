@@ -14,7 +14,7 @@
 </button>
 
 <div
-  class="row-actions-panel"
+  class="row-actions-panel popover"
   role="menu"
   [class.open]="isOpen()"
   [style.top.px]="top()"
@@ -27,7 +27,7 @@
     <button
       type="button"
       role="menuitem"
-      class="row-actions-item"
+      class="row-actions-item popover-item"
       [class.danger]="item.tone === 'danger'"
       [disabled]="item.disabled"
       (click)="choose(item)"

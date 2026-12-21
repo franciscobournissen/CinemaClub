@@ -9,6 +9,19 @@
       </span>
     </p>
 
+    <div class="account">
+      <button type="button" class="account-toggle" aria-haspopup="menu" aria-controls="account-menu"
+              [attr.aria-expanded]="accountOpen()" [attr.aria-label]="'Cuenta de ' + (auth.user()?.name ?? '')"
+              (click)="toggleAccount()">
+        <span class="user-avatar" aria-hidden="true">{{ initial() }}</span>
+      </button>
+      <div class="account-panel popover" id="account-menu" role="menu" [class.open]="accountOpen()">
+        <p class="account-name">{{ auth.user()?.name }}</p>
+        <a class="popover-item" role="menuitem" routerLink="/">Ver cartelera</a>
+        <button type="button" class="popover-item" role="menuitem" (click)="logout()">Salir</button>
+      </div>
+    </div>
+
     <div class="topbar-right">
       <a class="topbar-link" routerLink="/">Ver cartelera</a>
       <div class="user-chip">

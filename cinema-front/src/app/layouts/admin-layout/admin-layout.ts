@@ -33,6 +33,8 @@ export class AdminLayoutComponent {
 
   /** Phone section menu: the sidebar collapses into a toggle + animated panel. */
   menuOpen = signal(false);
+  /** Phone account menu: avatar toggle with the name, «Ver cartelera» and «Salir». */
+  accountOpen = signal(false);
 
   private url = toSignal(
     this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), map(e => e.urlAfterRedirects)),
@@ -47,22 +49,45 @@ export class AdminLayoutComponent {
   constructor() {
     this.router.events
       .pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed())
-      .subscribe(() => this.menuOpen.set(false));
+      .subscribe(() => {
+        this.menuOpen.set(false);
+        this.accountOpen.set(false);
+      });
   }
 
   toggleMenu() {
+    this.accountOpen.set(false);
     this.menuOpen.update(open => !open);
   }
 
-  onEscape() {
-    if (!this.menuOpen()) return;
+  toggleAccount() {
     this.menuOpen.set(false);
-    this.host.nativeElement.querySelector<HTMLElement>('.menu-toggle')?.focus();
+    this.accountOpen.update(open => !open);
+  }
+
+  logout() {
+    this.accountOpen.set(false);
+    this.auth.logout();
+  }
+
+  onEscape() {
+    if (this.menuOpen()) {
+      this.menuOpen.set(false);
+      this.host.nativeElement.querySelector<HTMLElement>('.menu-toggle')?.focus();
+    } else if (this.accountOpen()) {
+      this.accountOpen.set(false);
+      this.host.nativeElement.querySelector<HTMLElement>('.account-toggle')?.focus();
+    }
   }
 
   onDocumentClick(event: Event) {
-    if (this.menuOpen() && !this.host.nativeElement.querySelector('.sidebar')?.contains(event.target as Node)) {
+    const target = event.target as Node;
+    const root = this.host.nativeElement;
+    if (this.menuOpen() && !root.querySelector('.sidebar')?.contains(target)) {
       this.menuOpen.set(false);
+    }
+    if (this.accountOpen() && !root.querySelector('.account')?.contains(target)) {
+      this.accountOpen.set(false);
     }
   }
 }
