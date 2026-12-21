@@ -1,0 +1,31 @@
+<div class="search" role="search">
+  <label class="search-label" [for]="inputId">{{ label() }}</label>
+  <div class="search-field">
+    <svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+    <input
+      #field
+      class="search-input"
+      type="search"
+      autocomplete="off"
+      spellcheck="false"
+      enterkeyhint="search"
+      [id]="inputId"
+      [value]="value()"
+      [placeholder]="placeholder()"
+      (input)="onInput($event)"
+      (keydown.escape)="clear()"
+    />
+    @if (value()) {
+      <button type="button" class="search-clear" aria-label="Limpiar búsqueda" (click)="clear()">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18" />
+          <line x1="18" y1="6" x2="6" y2="18" />
+        </svg>
+      </button>
+    }
+  </div>
+  <p class="search-status" role="status" aria-live="polite">{{ status() }}</p>
+</div>
