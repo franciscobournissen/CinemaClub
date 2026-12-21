@@ -192,15 +192,12 @@
       @if (impactLoading()) {
         <p class="impact-loading" role="status">Verificando entradas vendidas…</p>
       } @else if (deleteImpact(); as imp) {
-        @if (imp.ticketsSold > 0) {
+        @if (imp.ticketsSold > 0 && !imp.started) {
+          <!-- Only for functions that have not started: those clients already paid. Once it started there is nothing left to protect. -->
           <div class="dialog-warnings tone-danger impact-warning" role="alert">
             <p class="warning-headline">¡Atención! Esta función tiene {{ imp.ticketsSold }} {{ imp.ticketsSold === 1 ? 'entrada vendida' : 'entradas vendidas' }}.</p>
             <p>Si la eliminás, esas entradas también se eliminarán y los clientes las perderán de «Mis tickets».</p>
-            @if (imp.started) {
-              <p>La función ya finalizó o está en curso.</p>
-            } @else {
-              <p>La función todavía no empezó: los clientes ya pagaron estas entradas.</p>
-            }
+            <p>La función todavía no empezó: los clientes ya pagaron estas entradas.</p>
           </div>
           <p class="delete-question">¿Querés eliminarla?</p>
         } @else {
