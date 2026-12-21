@@ -2,6 +2,12 @@
   <h1 class="page-title">Películas</h1>
   <p class="page-subtitle">Elegí una película para ver sus funciones.</p>
 
+  @if (state() === 'ready' && movies().length > 0) {
+    <div class="search-wrap">
+      <app-search-box label="Buscar película" placeholder="Buscá una película por título" [(value)]="query" [resultCount]="visibleMovies().length" />
+    </div>
+  }
+
   @switch (state()) {
     @case ('loading') {
       <p class="sr-only" role="status">Cargando cartelera…</p>
@@ -24,9 +30,12 @@
     @default {
       @if (movies().length === 0) {
         <p class="empty-state">Todavía no hay películas en cartelera.</p>
+      } @else if (visibleMovies().length === 0) {
+        <p class="empty-state">No encontramos películas que coincidan con «{{ query().trim() }}».</p>
+        <button type="button" class="btn btn-secondary" (click)="clearSearch()">Limpiar búsqueda</button>
       } @else {
         <div class="movie-grid">
-          @for (movie of movies(); track movie.id) {
+          @for (movie of visibleMovies(); track movie.id) {
             <a class="movie-card" [routerLink]="['/peliculas', movie.id]">
               <div class="movie-poster" aria-hidden="true">
                 <app-poster [url]="movie.posterUrl" [title]="movie.title" size="fill" />
