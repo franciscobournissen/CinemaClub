@@ -3,11 +3,12 @@ import { RouterLink } from '@angular/router';
 
 import { Movie } from '../../models/movie.model';
 import { formatGenres } from '../../utils/genres';
+import { PosterComponent } from '../../shared/poster/poster';
 
 @Component({
   selector: 'app-dashboard-movies',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, PosterComponent],
   templateUrl: './dashboard-movies.html',
   styleUrls: ['./dashboard-movies.css']
 })

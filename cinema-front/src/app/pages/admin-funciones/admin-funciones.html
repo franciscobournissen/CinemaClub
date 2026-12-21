@@ -68,9 +68,9 @@
           <thead>
             <tr>
               <th>Película</th>
-              <th>Sala</th>
+              <th class="col-secondary">Sala</th>
               <th>Fecha y hora</th>
-              <th>Precio</th>
+              <th class="col-secondary">Precio</th>
               <th></th>
             </tr>
           </thead>
@@ -78,19 +78,23 @@
             @for (f of sorted(); track f.id) {
               <tr class="function-row" [class.past]="isPast(f)">
                 <td>{{ f.movie.title }}</td>
-                <td>{{ f.room.name | roomLabel }}</td>
+                <td class="col-secondary">{{ f.room.name | roomLabel }}</td>
                 <td>
                   {{ formatDate(f.startTime) }}
                   @if (isPast(f)) {
                     <span class="badge-past">Finalizada</span>
                   }
                 </td>
-                <td>{{ formatPrice(f.price) }}</td>
+                <td class="col-secondary">{{ formatPrice(f.price) }}</td>
                 <td class="actions">
-                  @if (isUpcoming(f)) {
-                    <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || publishing() || checking()" (click)="startEdit(f)">Editar</button>
+                  @if (compact()) {
+                    <app-row-actions [label]="'Acciones de la función de ' + f.movie.title" [actions]="rowActions(f)" (action)="onRowAction(f, $event)" />
+                  } @else {
+                    @if (isUpcoming(f)) {
+                      <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || publishing() || checking()" (click)="startEdit(f)">Editar</button>
+                    }
+                    <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null" (click)="askDelete(f.id)">Eliminar</button>
                   }
-                  <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null" (click)="askDelete(f.id)">Eliminar</button>
                 </td>
               </tr>
             } @empty {

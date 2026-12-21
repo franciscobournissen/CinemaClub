@@ -4,19 +4,31 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { AdminPeliculasComponent } from './admin-peliculas';
 import { MovieService } from '../../services/movie.service';
+import { CompactViewport } from '../../shared/viewport/compact-viewport';
 
 const URL1 = 'https://image.tmdb.org/t/p/w342/a.jpg';
 const dune = { id: 1, title: 'Dune', lengthMin: 155, genres: ['Aventura'], classification: 'ATP', posterUrl: null as string | null };
 const alien = { id: 2, title: 'Alien', lengthMin: 117, genres: ['Terror'], classification: '+18', posterUrl: URL1 };
 
-function setup(overrides: Record<string, unknown> = {}) {
+function setupCmp() {
+  const r = setup({}, true);
+  return { ...r, cmp: r.fixture.componentInstance };
+}
+
+function setup(overrides: Record<string, unknown> = {}, compact = false) {
   const svc = {
     getMovies: vi.fn(() => of([dune, alien])),
     refreshPoster: vi.fn(),
     backfillPosters: vi.fn(),
+    getImpact: vi.fn(() => of({ functions: 0, upcomingFunctions: 0, ticketsSold: 0, upcomingTicketsSold: 0 })),
     ...overrides
   };
-  TestBed.configureTestingModule({ providers: [{ provide: MovieService, useValue: svc }] });
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: MovieService, useValue: svc },
+      ...(compact ? [{ provide: CompactViewport, useValue: { compact: () => true } }] : [])
+    ]
+  });
   const fixture = TestBed.createComponent(AdminPeliculasComponent);
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
@@ -135,5 +147,89 @@ describe('AdminPeliculasComponent posters', () => {
     b.backfillBtn().click();
     b.fixture.detectChanges();
     expect(b.msg()).toBe('No pudimos completar los posters. Intentá de nuevo.');
+  });
+
+  it('backfill says everything is complete when there was nothing to do', () => {
+    const { fixture, el, backfillBtn, msg } = setup({ backfillPosters: () => of({ processed: 0, found: 0, notFound: 0 }) });
+    backfillBtn().click();
+    fixture.detectChanges();
+    expect(msg()).toBe('Todas las películas ya tienen poster.');
+    expect(el.querySelector('.alert')!.classList.contains('alert-success')).toBe(true);
+  });
+
+  it('marks only genre, duration and rating columns as secondary', () => {
+    const { el } = setup();
+    const secondary = (cells: Element[]) => cells.map(c => c.classList.contains('col-secondary'));
+    expect(secondary(Array.from(el.querySelectorAll('thead th')))).toEqual([false, false, true, true, true, false]);
+    for (const row of Array.from(el.querySelectorAll('.movie-row'))) {
+      expect(secondary(Array.from(row.querySelectorAll('td')))).toEqual([false, false, true, true, true, false]);
+    }
+  });
+
+  it('desktop keeps the three buttons and no row menu', () => {
+    const { el } = setup();
+    for (const row of Array.from(el.querySelectorAll('.movie-row'))) {
+      expect(row.querySelector('.btn-poster')).not.toBeNull();
+      expect(row.querySelector('.btn-edit')).not.toBeNull();
+      expect(row.querySelector('.btn-delete')).not.toBeNull();
+    }
+    expect(el.querySelector('app-row-actions')).toBeNull();
+  });
+
+  describe('compact viewport', () => {
+    const items = (el: HTMLElement, i: number) =>
+      Array.from(el.querySelectorAll('.movie-row')[i].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    const item = (el: HTMLElement, i: number, text: string) => items(el, i).find(b => b.textContent!.trim() === text)!;
+
+    it('renders a row menu instead of the buttons', () => {
+      const { el } = setup({}, true);
+      for (let i = 0; i < 2; i++) {
+        const row = el.querySelectorAll('.movie-row')[i];
+        expect(row.querySelector('app-row-actions')).not.toBeNull();
+        expect(row.querySelector('.btn-poster, .btn-edit, .btn-delete')).toBeNull();
+        expect(items(el, i).map(b => b.textContent!.trim())).toEqual(['Buscar poster', 'Editar', 'Eliminar']);
+      }
+      expect(el.querySelector('.movie-row .row-actions-trigger')!.getAttribute('aria-label')).toBe('Acciones de Dune');
+    });
+
+    it('Buscar poster refreshes the poster', () => {
+      const refreshPoster = vi.fn(() => of({ ...dune, posterUrl: URL1 }));
+      const { fixture, el, svc } = setup({ refreshPoster }, true);
+      item(el, 0, 'Buscar poster').click();
+      fixture.detectChanges();
+      expect(svc.refreshPoster).toHaveBeenCalledWith(1);
+    });
+
+    it('Editar opens the form with that movie', () => {
+      const { fixture, el, cmp } = setupCmp();
+      item(el, 1, 'Editar').click();
+      fixture.detectChanges();
+      expect(cmp.editingId()).toBe(2);
+      expect((el.querySelector('#movie-title') as HTMLInputElement).value).toBe('Alien');
+    });
+
+    it('Eliminar opens the delete confirmation', () => {
+      const { fixture, el, cmp, svc } = setupCmp();
+      item(el, 0, 'Eliminar').click();
+      fixture.detectChanges();
+      expect(cmp.deleteTarget()!.id).toBe(1);
+      expect(svc.getImpact).toHaveBeenCalledWith(1);
+      expect(el.querySelector('.delete-item')!.textContent).toContain('Dune');
+    });
+
+    it('disables items like the desktop buttons', () => {
+      const s = new Subject<typeof dune>();
+      const { fixture, el } = setup({ refreshPoster: vi.fn(() => s) }, true);
+      const cmp = fixture.componentInstance;
+      expect(items(el, 0).map(b => b.disabled)).toEqual([false, false, false]);
+      item(el, 0, 'Buscar poster').click();
+      fixture.detectChanges();
+      expect(items(el, 0).map(b => b.disabled)).toEqual([true, false, false]);
+      s.next({ ...dune, posterUrl: URL1 });
+      s.complete();
+      cmp.saving.set(true);
+      fixture.detectChanges();
+      expect(items(el, 0).map(b => b.disabled)).toEqual([false, true, true]);
+    });
   });
 });

@@ -373,10 +373,24 @@ h1, .page-title, .dashboard-title, .auth-brand {
   max-width: 100%;
 }
 
-/* Editar/Eliminar quedan en una sola línea dentro del área con scroll */
-.table-scroll td.actions {
-  flex-wrap: nowrap;
+/* Phone: columns marked .col-secondary are hidden (the full table is for the desktop). */
+@media (max-width: 767px) {
+  .col-secondary {
+    display: none;
+  }
+}
+
+/* Celda de acciones de las tablas del admin. Tiene que seguir siendo celda de tabla: un <td> con display:flex
+   pierde el alto de la fila (la línea divisoria queda corrida y se pisa con el contenido vecino). */
+td.actions {
+  width: 1%;
+  vertical-align: middle;
+  text-align: right;
   white-space: nowrap;
+}
+
+td.actions > * + * {
+  margin-left: var(--space-sm);
 }
 
 /* Barra con el botón que abre el formulario de alta (admin) */
@@ -407,4 +421,93 @@ h1, .page-title, .dashboard-title, .auth-brand {
   align-items: center;
   gap: var(--space-sm);
   margin-top: var(--space-md);
+}
+
+/* Panel flotante de menús (cuenta del admin, acciones por fila): entra con fundido y escala, y sale del orden
+   de tabulación mientras está cerrado. Cada componente solo lo posiciona. */
+.popover {
+  min-width: 190px;
+  max-width: calc(100vw - 2 * var(--space-md));
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-xs);
+  background-color: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.97);
+  transform-origin: top right;
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s;
+}
+
+.popover.open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.popover-item {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.popover-item:hover:not(:disabled),
+.popover-item:focus-visible {
+  background-color: var(--color-surface);
+}
+
+.popover-item.danger {
+  color: var(--color-danger);
+}
+
+.popover-item:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    transition: none;
+  }
+}
+
+/* Chevron de botones que despliegan algo: gira al abrir (aria-expanded). */
+.chevron {
+  transition: transform 0.22s ease;
+}
+
+[aria-expanded='true'] > .chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+/* Texto solo para lectores de pantalla en celular (el ícono lo reemplaza a la vista). */
+@media (max-width: 560px) {
+  .sr-only-phone {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
 }

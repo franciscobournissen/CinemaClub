@@ -10,17 +10,47 @@
     </p>
 
     <div class="topbar-right">
-      <a class="topbar-link" routerLink="/">Ver cartelera</a>
-      <div class="user-chip">
-        <span class="user-avatar" aria-hidden="true">{{ initial() }}</span>
-        <span class="user-name">{{ auth.user()?.name }}</span>
+      <a class="topbar-link" routerLink="/">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="7" width="20" height="14" rx="2" />
+          <path d="M2 11h20M6 7l3-4M12 7l3-4M18 7l3-4" />
+        </svg>
+        <span class="link-text sr-only-phone">Ver cartelera</span>
+      </a>
+
+      <div class="account">
+        <button type="button" class="account-toggle" aria-haspopup="menu" aria-controls="account-menu"
+                [attr.aria-expanded]="accountOpen()" [attr.aria-label]="'Cuenta de ' + (auth.user()?.name ?? '')"
+                (click)="toggleAccount()">
+          <span class="user-avatar" aria-hidden="true">{{ initial() }}</span>
+          <span class="user-name">{{ auth.user()?.name }}</span>
+          <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+        <div class="account-panel popover" id="account-menu" role="menu" [class.open]="accountOpen()">
+          <p class="account-name">{{ auth.user()?.name }}</p>
+          <button type="button" class="popover-item" role="menuitem" (click)="logout()">Salir</button>
+        </div>
       </div>
-      <button type="button" class="btn btn-secondary" (click)="auth.logout()">Salir</button>
     </div>
   </header>
 
   <div class="shell-body">
     <aside class="sidebar">
+      <button type="button" class="menu-toggle" aria-controls="admin-nav" [attr.aria-expanded]="menuOpen()" (click)="toggleMenu()">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+        <span class="menu-current">{{ currentLabel() }}</span>
+        <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      <div class="nav-wrap" id="admin-nav" [class.open]="menuOpen()">
       <nav class="sidebar-nav" aria-label="Navegación principal">
         <a class="side-link" routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -29,7 +59,7 @@
             <rect x="14" y="14" width="7" height="7" />
             <rect x="3" y="14" width="7" height="7" />
           </svg>
-          Dashboard
+          Panel
         </a>
 
         <a class="side-link" routerLink="/admin/peliculas" routerLinkActive="active">
@@ -75,6 +105,7 @@
           Usuarios
         </a>
       </nav>
+      </div>
     </aside>
 
     <main class="shell-main" id="contenido-principal" tabindex="-1">

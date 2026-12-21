@@ -88,13 +88,6 @@
   border-radius: 999px;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  justify-content: flex-end;
-}
 
 .diff-before {
   color: var(--color-text-muted);
@@ -103,4 +96,19 @@
 
 .diff dd.changed {
   font-weight: 600;
+}
+
+/* Phone: only movie, date and the actions menu remain; let them wrap instead of scrolling. */
+@media (max-width: 767px) {
+  .functions-table th,
+  .functions-table td {
+    padding: var(--space-sm);
+    overflow-wrap: anywhere;
+  }
+
+
+  .badge-past {
+    display: inline-block;
+    margin: var(--space-xs, 4px) 0 0;
+  }
 }

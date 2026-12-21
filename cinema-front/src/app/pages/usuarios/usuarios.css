@@ -52,14 +52,22 @@
 }
 .role-badge.role-admin { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
 
-.actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  justify-content: flex-end;
-}
 
 .dialog-changes { padding-left: var(--space-lg); margin: var(--space-md) 0; }
 .dialog-changes li { overflow-wrap: anywhere; }
 .admin-grant { font-weight: 600; color: var(--color-warning); }
+
+.user-email-compact { display: none; }
+
+@media (max-width: 767px) {
+  .users-table th,
+  .users-table td { padding: var(--space-sm); }
+  .users-table td:first-child { overflow-wrap: anywhere; }
+  .user-email-compact {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+  .users-table .btn-edit { min-height: 44px; }
+}
