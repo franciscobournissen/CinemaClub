@@ -61,9 +61,9 @@
   border-radius: var(--radius-sm);
 }
 
-/* Pantalla + butacas forman un bloque del ancho de las butacas, centrado dentro del recuadro.
-   Con margin-inline:auto un bloque más ancho que el recuadro no se centra y se desplaza desde la
-   izquierda, así que el scroll horizontal de salas muy anchas sigue siendo alcanzable. */
+/* Screen + seats form one block as wide as the seats, centred in the frame. With margin-inline:auto
+   a block wider than the frame would not overflow to the left, so the horizontal scroll of very wide
+   rooms stays reachable. */
 .seat-stage {
   width: max-content;
   margin-inline: auto;

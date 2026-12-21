@@ -20,7 +20,7 @@
   font-weight: 600;
 }
 
-/* Solo la primera letra en mayúscula: "Domingo 20 de septiembre". */
+/* Capitalize only the first letter: "Domingo 20 de septiembre". */
 .date-text {
   display: inline-block;
 }

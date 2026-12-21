@@ -87,7 +87,7 @@ export class TicketsComponent implements OnInit {
     });
   }
 
-  /** Trae todas las funciones y se queda solo con las próximas. */
+  /** Loads all functions and keeps only the upcoming ones. */
   private loadFunctions(done?: () => void) {
     this.functionService.getAllFunctions().subscribe({
       next: (data) => {
@@ -111,7 +111,7 @@ export class TicketsComponent implements OnInit {
     });
   }
 
-  /** Preselecciona la función pedida por URL solo si sigue disponible. */
+  /** Preselects the function requested in the URL, only if it is still available. */
   private applyRequested() {
     const id = this.requestedId;
     const available = id !== null && this.functions().some(f => f.id === id);
@@ -126,7 +126,7 @@ export class TicketsComponent implements OnInit {
     this.occupiedSeats.set(new Set());
     this.message.set(null);
     this.occupiedSeatsError.set(false);
-    this.seatsRequestSeq++; // invalida cualquier respuesta en vuelo
+    this.seatsRequestSeq++; // Invalidates any in-flight response.
     if (id !== null) {
       this.loadOccupiedSeats(id);
     }
@@ -137,7 +137,7 @@ export class TicketsComponent implements OnInit {
     const isLatest = () => token === this.seatsRequestSeq && this.selectedFunctionId() === functionId;
     this.functionService.getOccupiedSeats(functionId).subscribe({
       next: (seats) => {
-        if (!isLatest()) return; // respuesta vieja
+        if (!isLatest()) return; // Stale response.
         this.occupiedSeatsError.set(false);
         const occupied = new Set(seats.map(s => this.seatKey(s.rowNumber, s.colNumber)));
         this.occupiedSeats.set(occupied);

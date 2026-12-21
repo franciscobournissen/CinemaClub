@@ -4,7 +4,7 @@
   margin-bottom: var(--space-lg);
 }
 
-/* Mobile first: 2 columnas, más columnas al crecer (convención 480 / 768 / 1024). */
+/* Mobile first: 2 columns, more as the screen grows (480 / 768 / 1024 convention). */
 .movie-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -81,7 +81,7 @@
   letter-spacing: 0.04em;
 }
 
-/* Esqueleto de carga: reserva el espacio de la grilla. */
+/* Loading skeleton: reserves the grid space. */
 .skeleton { pointer-events: none; }
 
 .skeleton-poster,

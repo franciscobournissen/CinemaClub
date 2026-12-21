@@ -6,7 +6,7 @@
   flex-direction: column;
 }
 
-/* No backdrop-filter / transform / filter here: it would become the containing block of the fixed nav */
+/* No backdrop-filter / transform / filter here: it would become the containing block of the fixed nav. */
 .topbar {
   position: sticky;
   top: 0;
@@ -42,7 +42,6 @@
   letter-spacing: 0.01em;
 }
 
-/* Phone: bottom tab bar */
 .topnav {
   position: fixed;
   left: 0;

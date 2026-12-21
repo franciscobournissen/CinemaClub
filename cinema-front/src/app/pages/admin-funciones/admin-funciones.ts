@@ -69,12 +69,12 @@ export class AdminFuncionesComponent implements OnInit {
   reviewError = signal<string | null>(null);
   message = signal<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  /** Función en edición; null = flujo de creación. */
+  /** Function being edited; null = create flow. */
   editing = signal<CinemaFunction | null>(null);
 
-  /** Función pendiente de confirmación de borrado (abre el modal). */
+  /** Function pending delete confirmation (opens the modal). */
   deleteTarget = signal<CinemaFunction | null>(null);
-  /** Impacto del borrado (entradas vendidas); null mientras carga o si falló. */
+  /** Delete impact (tickets sold); null while loading or if it failed. */
   deleteImpact = signal<FunctionImpact | null>(null);
   impactLoading = signal(false);
   impactFailed = signal(false);
@@ -98,7 +98,7 @@ export class AdminFuncionesComponent implements OnInit {
 
   ticketsSold = computed(() => this.check()?.ticketsSold ?? 0);
 
-  /** Before/after de cada campo (solo útil al editar). */
+  /** Before/after of each field (only meaningful when editing). */
   diff = computed(() => {
     const f = this.editing();
     if (!f) return [];
