@@ -1,5 +1,4 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../services/auth.service';
@@ -10,7 +9,7 @@ import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 @Component({
   selector: 'app-mis-tickets',
   standalone: true,
-  imports: [DatePipe, RouterLink, RoomLabelPipe],
+  imports: [RouterLink, RoomLabelPipe],
   templateUrl: './mis-tickets.html',
   styleUrls: ['./mis-tickets.css']
 })
@@ -26,6 +25,18 @@ export class MisTicketsComponent implements OnInit {
   sortedTickets = computed(() =>
     [...this.tickets()].sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate) || b.ticketId - a.ticketId)
   );
+
+  /** Stub parts for a purchase date, formatted for es-AR; `full` is for screen readers. */
+  dateParts(iso: string) {
+    const date = new Date(iso);
+    const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-AR', o).format(date);
+    return {
+      day: fmt({ day: 'numeric' }),
+      month: fmt({ month: 'short' }).replace('.', ''),
+      time: fmt({ hour: '2-digit', minute: '2-digit', hour12: false }),
+      full: fmt({ dateStyle: 'full', timeStyle: 'short' })
+    };
+  }
 
   ngOnInit() {
     const user = this.auth.user();

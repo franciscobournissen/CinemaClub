@@ -9,9 +9,20 @@
 .auth-card {
   width: 100%;
   max-width: 400px;
+}
+
+/* Header and footer share one centred treatment; labels and inputs stay left-aligned */
+.auth-header,
+.auth-footer {
+  text-align: center;
+}
+
+.auth-header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
 }
 
 .auth-brand {
@@ -23,13 +34,22 @@
   text-align: center;
 }
 
-.auth-alt {
+.auth-header .page-subtitle,
+.auth-footer {
   margin: 0;
-  text-align: center;
   color: var(--color-text-muted);
 }
 
-.auth-alt a {
+.auth-footer {
+  margin-top: var(--space-lg);
+}
+
+.auth-footer a {
   color: var(--color-accent);
   font-weight: 600;
+}
+
+.auth-card button[type=submit] {
+  width: 100%;
+  min-height: 44px;
 }

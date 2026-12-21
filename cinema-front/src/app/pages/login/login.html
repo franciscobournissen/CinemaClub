@@ -1,7 +1,9 @@
 <div class="auth-page">
   <form class="card auth-card" (ngSubmit)="submit()" #f="ngForm">
-    <h1 class="auth-brand"><img src="/logo-mark.png" alt="" width="56" height="56">Cine Astral</h1>
-    <p class="page-subtitle">Ingresá a tu cuenta</p>
+    <header class="auth-header">
+      <h1 class="auth-brand"><img src="/logo-mark.png" alt="" width="56" height="56">Cine Astral</h1>
+      <p class="page-subtitle">Ingresá a tu cuenta</p>
+    </header>
 
     @if (expired()) {
       <p class="alert alert-error">Tu sesión venció. Ingresá de nuevo.</p>
@@ -27,6 +29,6 @@
       @if (loading()) { Ingresando… } @else { Ingresar }
     </button>
 
-    <p class="auth-alt">¿No tenés cuenta? <a routerLink="/registro">Registrate</a></p>
+    <p class="auth-footer">¿No tenés cuenta? <a routerLink="/registro">Registrate</a></p>
   </form>
 </div>

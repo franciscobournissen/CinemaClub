@@ -1,7 +1,9 @@
 <div class="auth-page">
   <form class="card auth-card" (ngSubmit)="submit()" #f="ngForm">
-    <h1 class="auth-brand"><img src="/logo-mark.png" alt="" width="56" height="56">Cine Astral</h1>
-    <p class="page-subtitle">Creá tu cuenta</p>
+    <header class="auth-header">
+      <h1 class="auth-brand"><img src="/logo-mark.png" alt="" width="56" height="56">Cine Astral</h1>
+      <p class="page-subtitle">Creá tu cuenta</p>
+    </header>
 
     @if (error(); as msg) {
       <p class="alert alert-error">{{ msg }}</p>
@@ -23,9 +25,9 @@
     </div>
 
     <button type="submit" class="btn btn-primary" [disabled]="loading() || f.invalid">
-      @if (loading()) { Creando cuenta… } @else { Registrarme }
+      @if (loading()) { Creando cuenta… } @else { Registrarse }
     </button>
 
-    <p class="auth-alt">¿Ya tenés cuenta? <a routerLink="/login">Ingresá</a></p>
+    <p class="auth-footer">¿Ya tenés cuenta? <a routerLink="/login">Ingresá</a></p>
   </form>
 </div>

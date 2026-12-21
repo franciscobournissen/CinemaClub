@@ -1,6 +1,7 @@
 .account-card {
-  max-width: 480px;
-  margin-top: var(--space-lg);
+  width: 100%;
+  max-width: 560px;
+  margin: var(--space-lg) 0 0;
 }
 
 .account-profile {
