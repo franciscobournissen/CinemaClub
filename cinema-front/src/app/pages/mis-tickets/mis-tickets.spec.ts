@@ -70,6 +70,13 @@ describe('MisTicketsComponent', () => {
     expect(wrap.querySelector('app-poster img')!.getAttribute('src')).toBe('http://x/p.jpg');
   });
 
+  it('sizes the poster from the card (fill), not with a fixed tiny size', () => {
+    const { el } = setup(of([t(1, '2026-12-21T23:00:00', 'Peli', 'http://x/p.jpg')]));
+    const poster = el.querySelector('.ticket-poster app-poster')!;
+    expect(poster.querySelector('.poster-fill')).not.toBeNull();
+    expect(poster.querySelector('.poster-sm')).toBeNull();
+  });
+
   it('renders the placeholder when there is no poster', () => {
     const { el } = setup(of([t(1, '2026-12-21T23:00:00')]));
     const wrap = el.querySelector('.ticket-poster')!;

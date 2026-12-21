@@ -45,8 +45,20 @@ describe('ClientLayoutComponent', () => {
   it('shows the session name and no admin link for a client', () => {
     const el = render('CLIENT');
     expect(el.querySelector('.topbar-right')!.textContent).toContain('Ana');
-    expect(el.textContent).toContain('Salir');
     expect(el.textContent).not.toContain('Panel de administración');
+  });
+
+  it('puts «Salir» in the account menu dropdown instead of loose in the top bar', () => {
+    const el = render('CLIENT');
+    const menu = el.querySelector('.topbar-right app-account-menu')!;
+    expect(menu.querySelector('.account-toggle')!.getAttribute('aria-label')).toBe('Cuenta de Ana');
+    const salir = Array.from(el.querySelectorAll('button')).filter(b => b.textContent!.trim() === 'Salir');
+    expect(salir).toHaveLength(1);
+    expect(salir[0].closest('.account-panel')).not.toBeNull();
+  });
+
+  it('has no account menu when anonymous', () => {
+    expect(render(null).querySelector('app-account-menu .account-toggle')).toBeNull();
   });
 
   it('shows the admin link in .topbar-right and not in the nav for an admin', () => {

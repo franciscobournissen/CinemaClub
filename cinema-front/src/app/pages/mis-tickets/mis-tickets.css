@@ -88,13 +88,17 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-md);
   padding: var(--space-md);
 }
 
-/* Poster sits next to the title: at 360px that is 360 - 72 stub - 32 padding - 48 poster - 16 gap = ~190px of text. */
-.ticket-poster { flex: none; }
+/* The poster is centred against the card's data and grows with the screen. At 360px it is
+   360 - 72 stub - 32 padding - 64 poster - 16 gap = ~176px left for the text. */
+.ticket-poster {
+  flex: none;
+  width: 64px;
+}
 
 .ticket-info {
   flex: 1;
@@ -168,6 +172,16 @@
 
   .ticket-main {
     padding: var(--space-lg);
+  }
+
+  .ticket-poster {
+    width: 96px;
+  }
+}
+
+@media (min-width: 768px) {
+  .ticket-poster {
+    width: 112px;
   }
 }
 

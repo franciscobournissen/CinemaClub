@@ -1,0 +1,17 @@
+@if (auth.user(); as user) {
+  <div class="account">
+    <button type="button" class="account-toggle" aria-haspopup="menu" aria-controls="account-menu"
+            [attr.aria-expanded]="isOpen()" [attr.aria-label]="'Cuenta de ' + user.name"
+            (click)="toggle()">
+      <span class="user-avatar" aria-hidden="true">{{ initial() }}</span>
+      <span class="user-name">{{ user.name }}</span>
+      <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true">
+        <polyline points="6 9 12 15 18 9" />
+      </svg>
+    </button>
+    <div class="account-panel popover" id="account-menu" role="menu" [class.open]="isOpen()">
+      <p class="account-name">{{ user.name }}</p>
+      <button type="button" class="popover-item" role="menuitem" (click)="logout()">Salir</button>
+    </div>
+  </div>
+}

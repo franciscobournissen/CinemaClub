@@ -18,21 +18,7 @@
         <span class="link-text sr-only-phone">Ver cartelera</span>
       </a>
 
-      <div class="account">
-        <button type="button" class="account-toggle" aria-haspopup="menu" aria-controls="account-menu"
-                [attr.aria-expanded]="accountOpen()" [attr.aria-label]="'Cuenta de ' + (auth.user()?.name ?? '')"
-                (click)="toggleAccount()">
-          <span class="user-avatar" aria-hidden="true">{{ initial() }}</span>
-          <span class="user-name">{{ auth.user()?.name }}</span>
-          <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </button>
-        <div class="account-panel popover" id="account-menu" role="menu" [class.open]="accountOpen()">
-          <p class="account-name">{{ auth.user()?.name }}</p>
-          <button type="button" class="popover-item" role="menuitem" (click)="logout()">Salir</button>
-        </div>
-      </div>
+      <app-account-menu (opened)="menuOpen.set(false)" />
     </div>
   </header>
 
