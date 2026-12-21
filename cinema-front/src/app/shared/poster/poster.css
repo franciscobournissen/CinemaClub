@@ -13,6 +13,10 @@
   box-shadow: var(--shadow-card);
 }
 
+/* Host and box stretch to the container; the 2:3 ratio keeps the height. */
+:host(.fill) { display: block; width: 100%; }
+.poster-fill { width: 100%; }
+
 .poster-sm { width: 48px; }
 .poster-md { width: 96px; }
 .poster-lg { width: 140px; }
