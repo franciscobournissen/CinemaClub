@@ -1,0 +1,11 @@
+target/
+.git/
+.idea/
+*.iml
+.DS_Store
+.env
+.env.*
+application-local.properties
+*-local.properties
+*.log
+requests.http

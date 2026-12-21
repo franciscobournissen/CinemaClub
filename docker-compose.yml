@@ -1,0 +1,51 @@
+# Local demo setup: Postgres + Spring Boot backend + Angular (nginx) frontend.
+# Usage: JWT_SECRET=$(openssl rand -base64 48) docker compose up --build
+# See docs/docker.md.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cinema_db
+      POSTGRES_USER: postgres
+      # Local-only default: the db is NOT published on the host, so it is
+      # reachable only from this compose network.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cinema_local_only}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cinema_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./CinemaManager
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/cinema_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-cinema_local_only}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (see env.example)}
+      APP_TMDB_API_KEY: ${APP_TMDB_API_KEY:-}
+    # The browser calls the API directly and the front hard-codes this origin.
+    ports:
+      - "8080:8080"
+    healthcheck:
+      # Plain TCP check: the image has no curl and no actuator is configured.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+
+  frontend:
+    build: ./cinema-front
+    # CORS allows the http://localhost:4200 origin only.
+    ports:
+      - "4200:80"
+
+volumes:
+  pgdata:

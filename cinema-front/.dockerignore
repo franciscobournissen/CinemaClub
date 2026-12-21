@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.angular/
+.git/
+.vscode/
+.DS_Store
+.env
+.env.*
+*.log
+*-local.properties
