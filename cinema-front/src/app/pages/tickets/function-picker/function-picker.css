@@ -45,10 +45,15 @@
 }
 
 .func-option {
-  display: flex;
-  flex-wrap: wrap;
+  /* Time on the left, title over room in the middle, price on the right: same layout at every width. */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'time title price'
+    'time room price';
   align-items: center;
-  gap: var(--space-xs) var(--space-md);
+  column-gap: var(--space-md);
+  row-gap: 2px;
   width: 100%;
   min-height: 56px;
   padding: var(--space-sm) var(--space-md);
@@ -80,30 +85,35 @@
   font-weight: 700;
 }
 
-.func-option[aria-pressed='true']::before {
-  content: '✓';
+.func-option[aria-pressed='true'] .func-time::before {
+  content: '✓ ';
   color: var(--color-accent);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
   font-weight: 700;
 }
 
 .func-time {
+  grid-area: time;
   font-family: var(--font-display);
   font-size: var(--text-xl);
   font-weight: 600;
 }
 
 .func-title {
-  flex: 1 1 140px;
+  grid-area: title;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .func-room {
+  grid-area: room;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
 
 .func-price {
+  grid-area: price;
   color: var(--color-accent-2);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -113,12 +123,10 @@
   margin: 0 0 var(--space-sm);
 }
 
+/* With room to spare, let the day chips wrap instead of showing a horizontal scrollbar. */
 @media (min-width: 768px) {
-  .func-option {
-    flex-wrap: nowrap;
-  }
-
-  .func-title {
-    flex-basis: auto;
+  .days {
+    flex-wrap: wrap;
+    overflow-x: visible;
   }
 }
