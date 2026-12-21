@@ -268,12 +268,21 @@ describe('AdminFunciones delete modal', () => {
       expect(document.activeElement).toBe(modal()!.querySelector('.btn-confirm-no'));
     });
 
-    it('1 ticket on a started function: singular and finished line', async () => {
-      const { modal } = await openDelete({ getImpact: vi.fn(() => of({ ticketsSold: 1, started: true })) });
+    it('tickets on a function that already started: no warning (nothing left to protect), plain body', async () => {
+      const { modal, yes: yesBtn } = await openDelete({ getImpact: vi.fn(() => of({ ticketsSold: 5, started: true })) }).then(r => ({ ...r, yes }));
       const t = text(modal()!);
-      expect(t).toContain('Esta función tiene 1 entrada vendida.');
-      expect(t).toContain('La función ya finalizó o está en curso.');
-      expect(t).not.toContain('todavía no empezó');
+      expect(modal()!.querySelector('.dialog-warnings')).toBeNull();
+      expect(t).not.toContain('¡Atención!');
+      expect(t).not.toContain('Mis tickets');
+      expect(t).not.toContain('ya finalizó');
+      expect(t).toContain('Esta acción no se puede deshacer.');
+      expect(yesBtn(modal()!).disabled).toBe(false);
+    });
+
+    it('the warning stays for an upcoming function with tickets (clients already paid)', async () => {
+      const { modal } = await openDelete({ getImpact: vi.fn(() => of({ ticketsSold: 1, started: false })) });
+      expect(modal()!.querySelector('.dialog-warnings')).not.toBeNull();
+      expect(text(modal()!)).toContain('Esta función tiene 1 entrada vendida.');
     });
 
     it('confirm deletes once and reports the ticket count', async () => {

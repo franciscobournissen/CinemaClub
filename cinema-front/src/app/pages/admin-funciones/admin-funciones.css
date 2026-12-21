@@ -75,7 +75,7 @@
   border-bottom: none;
 }
 
-.function-row.past td {
+.function-row.past td:not(.actions) {
   opacity: 0.6;
 }
 
