@@ -201,7 +201,7 @@ describe('AdminPeliculasComponent', () => {
       expect(txt(w)).toContain('¡Atención! Esta película tiene 3 funciones asignadas (2 todavía no empezaron).');
       expect(txt(w)).toContain('Si la eliminás, también se eliminarán esas funciones.');
       expect(txt(w)).not.toContain('entradas');
-      expect(txt(modal()!)).toContain('¿Desea eliminarla?');
+      expect(txt(modal()!)).toContain('¿Querés eliminarla?');
       expect(modal()!.querySelector('.dialog-title')!.textContent).toContain('¿Eliminar película?');
     });
 

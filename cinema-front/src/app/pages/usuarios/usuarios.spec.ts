@@ -193,7 +193,7 @@ describe('UsuariosComponent', () => {
     expect(d.getAttribute('aria-modal')).toBe('true');
     expect(d.querySelector('#confirm-title')?.textContent).toContain('¡Atención!');
     const text = d.textContent ?? '';
-    expect(text).toContain('Está a punto de editar datos de clientes. ¿Estás seguro?');
+    expect(text).toContain('Estás por editar datos de clientes. ¿Querés continuar?');
     expect(text).toContain('Nombre: Ana → Ana María');
     expect(text).toContain('Email: ana@x.com → am@x.com');
     expect(text).toContain('Rol: Cliente → Administrador');
@@ -208,7 +208,7 @@ describe('UsuariosComponent', () => {
     (el.querySelectorAll('.btn-edit')[1] as HTMLButtonElement).click(); fixture.detectChanges();
     cmp.name.set('Root 2'); fixture.detectChanges();
     cmp.submit(); fixture.detectChanges();
-    expect(dialog(el)?.textContent).toContain('Está a punto de editar datos de un administrador. ¿Estás seguro?');
+    expect(dialog(el)?.textContent).toContain('Estás por editar datos de un administrador. ¿Querés continuar?');
     expect(dialog(el)?.textContent).not.toContain('acceso total al panel de administración');
   });
 

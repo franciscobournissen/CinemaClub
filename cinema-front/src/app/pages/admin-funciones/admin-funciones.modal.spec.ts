@@ -263,7 +263,7 @@ describe('AdminFunciones delete modal', () => {
       expect(t).toContain('Si la eliminás, esas entradas también se eliminarán y los clientes las perderán de «Mis tickets».');
       expect(t).toContain('La función todavía no empezó: los clientes ya pagaron estas entradas.');
       expect(t).not.toContain('ya finalizó');
-      expect(text(modal()!)).toContain('¿Desea eliminarla?');
+      expect(text(modal()!)).toContain('¿Querés eliminarla?');
       expect(modal()!.querySelector('.dialog-title')!.textContent).toContain('¿Eliminar función?');
       expect(document.activeElement).toBe(modal()!.querySelector('.btn-confirm-no'));
     });
