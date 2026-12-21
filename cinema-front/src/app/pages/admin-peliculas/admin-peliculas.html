@@ -93,9 +93,9 @@
             <tr>
               <th class="poster-col">Poster</th>
               <th>Título</th>
-              <th>Género</th>
-              <th>Duración</th>
-              <th>Clasificación</th>
+              <th class="col-secondary">Género</th>
+              <th class="col-secondary">Duración</th>
+              <th class="col-secondary">Clasificación</th>
               <th></th>
             </tr>
           </thead>
@@ -104,13 +104,17 @@
               <tr class="movie-row">
                 <td class="poster-col"><app-poster [url]="m.posterUrl" [title]="m.title" size="sm" /></td>
                 <td>{{ m.title }}</td>
-                <td class="movie-genres">{{ genresText(m) }}</td>
-                <td>{{ m.lengthMin }} min</td>
-                <td>{{ m.classification }}</td>
+                <td class="movie-genres col-secondary">{{ genresText(m) }}</td>
+                <td class="col-secondary">{{ m.lengthMin }} min</td>
+                <td class="col-secondary">{{ m.classification }}</td>
                 <td class="actions">
-                  <button type="button" class="btn btn-secondary btn-poster" [disabled]="posterBusy()" (click)="refreshPoster(m.id)">Buscar poster</button>
-                  <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || saving()" (click)="openEdit(m.id)">Editar</button>
-                  <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null || saving()" (click)="askDelete(m.id)">Eliminar</button>
+                  @if (compact()) {
+                    <app-row-actions [label]="'Acciones de ' + m.title" [actions]="rowActions(m)" (action)="onRowAction(m, $event)" />
+                  } @else {
+                    <button type="button" class="btn btn-secondary btn-poster" [disabled]="posterBusy()" (click)="refreshPoster(m.id)">Buscar poster</button>
+                    <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || saving()" (click)="openEdit(m.id)">Editar</button>
+                    <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null || saving()" (click)="askDelete(m.id)">Eliminar</button>
+                  }
                 </td>
               </tr>
             } @empty {

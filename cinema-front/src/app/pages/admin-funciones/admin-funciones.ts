@@ -1,6 +1,8 @@
 import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { Subscription, forkJoin } from 'rxjs';
 
+import { RowAction, RowActionsMenuComponent } from '../../shared/row-actions/row-actions-menu';
+import { CompactViewport } from '../../shared/viewport/compact-viewport';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog';
 import { FunctionService } from '../../services/function.service';
 import { MovieService } from '../../services/movie.service';
@@ -27,7 +29,7 @@ function toLocalInput(d: Date) {
 @Component({
   selector: 'app-admin-funciones',
   standalone: true,
-  imports: [RoomLabelPipe, ConfirmDialogComponent],
+  imports: [RoomLabelPipe, ConfirmDialogComponent, RowActionsMenuComponent],
   templateUrl: './admin-funciones.html',
   styleUrls: ['./admin-funciones.css']
 })
@@ -39,6 +41,7 @@ export class AdminFuncionesComponent implements OnInit {
 
   private injector = inject(Injector);
   private now = inject(NOW);
+  readonly compact = inject(CompactViewport).compact;
 
   private focusField(id: string) {
     afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
@@ -295,6 +298,22 @@ export class AdminFuncionesComponent implements OnInit {
         this.reviewError.set(extractErrorMessage(err, 'No pudimos publicar la función. Intentá de nuevo.'));
       }
     });
+  }
+
+  /** Phone menu entries; mirror the availability of the desktop Editar/Eliminar buttons. */
+  rowActions(f: CinemaFunction): RowAction[] {
+    const busy = this.deletingId() !== null;
+    const actions: RowAction[] = [];
+    if (this.isUpcoming(f)) {
+      actions.push({ id: 'editar', label: 'Editar', disabled: busy || this.publishing() || this.checking() });
+    }
+    actions.push({ id: 'eliminar', label: 'Eliminar', tone: 'danger', disabled: busy });
+    return actions;
+  }
+
+  onRowAction(f: CinemaFunction, id: string) {
+    if (id === 'editar') this.startEdit(f);
+    else if (id === 'eliminar') this.askDelete(f.id);
   }
 
   askDelete(id: number) {

@@ -104,3 +104,24 @@
 .diff dd.changed {
   font-weight: 600;
 }
+
+/* Phone: only movie, date and the actions menu remain; let them wrap instead of scrolling. */
+@media (max-width: 767px) {
+  .functions-table th,
+  .functions-table td {
+    padding: var(--space-sm);
+    overflow-wrap: anywhere;
+  }
+
+  /* A flex <td> stops being a table cell (broken row lines, overlapping content). */
+  .functions-table td.actions {
+    display: table-cell;
+    width: 1%;
+    text-align: right;
+  }
+
+  .badge-past {
+    display: inline-block;
+    margin: var(--space-xs, 4px) 0 0;
+  }
+}

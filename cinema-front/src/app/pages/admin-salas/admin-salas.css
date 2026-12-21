@@ -146,3 +146,12 @@
   margin-left: var(--space-xs);
   font-size: var(--text-sm);
 }
+
+@media (max-width: 767px) {
+  /* A flex <td> stops being a table cell (broken row lines, overlapping content). */
+  td.actions {
+    display: table-cell;
+    width: 1%;
+    text-align: right;
+  }
+}

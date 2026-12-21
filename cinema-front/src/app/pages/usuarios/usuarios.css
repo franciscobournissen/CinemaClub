@@ -63,3 +63,20 @@
 .dialog-changes { padding-left: var(--space-lg); margin: var(--space-md) 0; }
 .dialog-changes li { overflow-wrap: anywhere; }
 .admin-grant { font-weight: 600; color: var(--color-warning); }
+
+.user-email-compact { display: none; }
+
+@media (max-width: 767px) {
+  .users-table th,
+  .users-table td { padding: var(--space-sm); }
+  .users-table td:first-child { overflow-wrap: anywhere; }
+  .user-email-compact {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+  .users-table .btn-edit { min-height: 44px; }
+  /* A flex <td> stops being a table cell (broken row lines). */
+  .users-table td.actions { display: table-cell; width: 1%; text-align: right; }
+}

@@ -85,7 +85,7 @@
           <thead>
             <tr>
               <th>Nombre</th>
-              <th>Filas x columnas</th>
+              <th class="col-secondary">Filas x columnas</th>
               <th>Capacidad</th>
               <th></th>
             </tr>
@@ -94,11 +94,15 @@
             @for (r of rooms(); track r.id) {
               <tr class="room-row">
                 <td>{{ r.name }}</td>
-                <td>{{ r.totalRows }} x {{ r.totalCols }}</td>
+                <td class="col-secondary">{{ r.totalRows }} x {{ r.totalCols }}</td>
                 <td>{{ roomCapacity(r) }} butacas@if (disabledCount(r); as n) { <span class="hint disabled-hint">({{ n }} {{ n === 1 ? 'inhabilitada' : 'inhabilitadas' }})</span> }</td>
                 <td class="actions">
-                  <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || saving()" (click)="startEdit(r)">Editar</button>
-                  <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null || saving()" (click)="askDelete(r.id)">Eliminar</button>
+                  @if (compact()) {
+                    <app-row-actions [label]="'Acciones de ' + r.name" [actions]="rowActions(r)" (action)="onRowAction(r, $event)" />
+                  } @else {
+                    <button type="button" class="btn btn-secondary btn-edit" [disabled]="deletingId() !== null || saving()" (click)="startEdit(r)">Editar</button>
+                    <button type="button" class="btn btn-secondary btn-delete" [disabled]="deletingId() !== null || saving()" (click)="askDelete(r.id)">Eliminar</button>
+                  }
                 </td>
               </tr>
             } @empty {

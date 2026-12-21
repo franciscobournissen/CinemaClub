@@ -93,3 +93,20 @@
   width: 1%;
   line-height: 0;
 }
+
+@media (max-width: 767px) {
+  .movies-table th,
+  .movies-table td {
+    padding: var(--space-sm);
+  }
+
+  .movies-table td {
+    overflow-wrap: anywhere;
+  }
+
+  .movies-table td.actions {
+    display: table-cell;
+    width: 1%;
+    text-align: right;
+  }
+}
