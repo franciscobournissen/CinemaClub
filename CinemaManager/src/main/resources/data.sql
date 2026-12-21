@@ -99,3 +99,13 @@ WHERE price_paid IS NULL;
 INSERT INTO users (name, email, password, role)
 SELECT 'Gerente Demo', 'gerente@cineastral.test', '$2y$10$Z9sDmaOK04EOetsUMQ.5veSSQjMIsbOhIPP2uM6hGsb8lUqc1Tk6W', 'ADMIN'
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = 'gerente@cineastral.test');
+
+-- ---------- Sample posters ----------
+-- TMDB image URLs for the sample movies, so a fresh install (for example docker compose) shows real
+-- posters without a TMDB key. Only fills NULLs: a poster set later by the app or by an admin is never overwritten.
+UPDATE movies SET poster_url = 'https://image.tmdb.org/t/p/w342/d1QKiYtceF3GDtxvTFXFAqwwah9.jpg' WHERE id = 1 AND poster_url IS NULL;
+UPDATE movies SET poster_url = 'https://image.tmdb.org/t/p/w342/sKuHxkCogdk6YWzTyXYPoo9qd9n.jpg' WHERE id = 2 AND poster_url IS NULL;
+UPDATE movies SET poster_url = 'https://image.tmdb.org/t/p/w342/lE3DCRI7bQgHSiIuEPcFiXpiuGV.jpg' WHERE id = 3 AND poster_url IS NULL;
+UPDATE movies SET poster_url = 'https://image.tmdb.org/t/p/w342/v2NN1TMK3ifuiEyawa3ukkcSOUQ.jpg' WHERE id = 4 AND poster_url IS NULL;
+UPDATE movies SET poster_url = 'https://image.tmdb.org/t/p/w342/7pFsAaJmiOppVHcldBzg8JKBHwe.jpg' WHERE id = 5 AND poster_url IS NULL;
+UPDATE movies SET poster_url = 'https://image.tmdb.org/t/p/w342/5HlLUsmsv60cZVTzVns9ICZD6zU.jpg' WHERE id = 6 AND poster_url IS NULL;
