@@ -1,6 +1,5 @@
 import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 
@@ -16,6 +15,8 @@ import { NOW, isUpcoming } from '../../utils/function-time';
 import { RoomLabelPipe } from '../../pipes/room-label.pipe';
 import { PricePipe } from '../../pipes/price.pipe';
 import { PosterComponent } from '../../shared/poster/poster';
+import { SeatMapComponent } from './seat-map/seat-map';
+import { FunctionPickerComponent, FunctionPickerStatus } from './function-picker/function-picker';
 
 interface Seat {
   row: number;
@@ -25,7 +26,7 @@ interface Seat {
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [DatePipe, RoomLabelPipe, PricePipe, RouterLink, PosterComponent],
+  imports: [RoomLabelPipe, PricePipe, RouterLink, PosterComponent, SeatMapComponent, FunctionPickerComponent],
   templateUrl: './tickets.html',
   styleUrls: ['./tickets.css']
 })
@@ -42,11 +43,13 @@ export class TicketsComponent implements OnInit {
   private functionsLoaded = false;
 
   functions = signal<CinemaFunction[]>([]);
+  functionsStatus = signal<FunctionPickerStatus>('loading');
   currentUser = this.auth.user;
 
   selectedFunctionId = signal<number | null>(null);
   /** Selected seats as "row,col" keys (same format as occupiedSeats). */
   private selectedKeys = signal<Set<string>>(new Set());
+  readonly selected = this.selectedKeys.asReadonly();
   occupiedSeats = signal<Set<string>>(new Set());
 
   buying = signal(false);
@@ -69,16 +72,6 @@ export class TicketsComponent implements OnInit {
 
   subtotal = computed(() => (this.selectedFunction()?.price ?? 0) * this.selectedCount());
 
-  seatRows = computed(() => {
-    const room = this.selectedFunction()?.room;
-    return room ? Array.from({ length: room.totalRows }, (_, i) => i + 1) : [];
-  });
-
-  seatCols = computed(() => {
-    const room = this.selectedFunction()?.room;
-    return room ? Array.from({ length: room.totalCols }, (_, i) => i + 1) : [];
-  });
-
   ngOnInit() {
     this.loadFunctions(() => {
       this.functionsLoaded = true;
@@ -99,9 +92,22 @@ export class TicketsComponent implements OnInit {
     this.functionService.getAllFunctions().subscribe({
       next: (data) => {
         this.functions.set(data.filter(f => isUpcoming(f.startTime, this.now())));
+        this.functionsStatus.set('ready');
         done?.();
       },
-      error: (err) => console.error('Error trayendo funciones:', err)
+      error: (err) => {
+        console.error('Error trayendo funciones:', err);
+        // A failed refresh keeps the list we already have; only the first load reports the error.
+        if (!this.functionsLoaded) this.functionsStatus.set('error');
+      }
+    });
+  }
+
+  retryFunctions() {
+    this.functionsStatus.set('loading');
+    this.loadFunctions(() => {
+      this.functionsLoaded = true;
+      this.applyRequested();
     });
   }
 
@@ -111,11 +117,6 @@ export class TicketsComponent implements OnInit {
     const available = id !== null && this.functions().some(f => f.id === id);
     this.selectFunction(available ? id : null);
     this.unavailableNotice.set(id !== null && !available);
-  }
-
-  onFunctionChange(event: Event) {
-    const value = (event.target as HTMLSelectElement).value;
-    this.selectFunction(value ? Number(value) : null);
   }
 
   selectFunction(id: number | null) {
@@ -171,11 +172,8 @@ export class TicketsComponent implements OnInit {
     return this.selectedKeys().has(this.seatKey(row, col));
   }
 
-  seatLabel(row: number, col: number): string {
-    const base = `Fila ${row}, asiento ${col}`;
-    if (this.isDisabledSeat(row, col)) return `${base}, fuera de servicio`;
-    if (this.isOccupied(row, col)) return `${base}, ocupado`;
-    return this.isSelected(row, col) ? `${base}, seleccionado` : base;
+  onSeatToggle(seat: { row: number; col: number }) {
+    this.toggleSeat(seat.row, seat.col);
   }
 
   /** Select a free seat or deselect an already selected one. */
