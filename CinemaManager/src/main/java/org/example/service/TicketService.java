@@ -105,7 +105,10 @@ public class TicketService {
                         ticket.getFunction().getRoom().getName(),
                         ticket.getRowNumber(),
                         ticket.getColNumber(),
-                        ticket.getPurchaseDate()
+                        ticket.getPurchaseDate(),
+                        ticket.getFunction().getId(),
+                        ticket.getFunction().getStartTime(),
+                        ticket.getFunction().getMovie().getPosterUrl()
                 ))
                 .toList();
     }

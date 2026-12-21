@@ -17,7 +17,13 @@ export interface TicketResponse {
   roomName: string;
   rowNumber: number;
   colNumber: number;
+  /** Cuándo se compró el ticket (ISO local sin zona). Es secundario en la UI. */
   purchaseDate: string;
+  /** Función a la que pertenece el ticket. */
+  functionId: number;
+  /** Cuándo es la función: "2026-12-21T23:00:00" (hora local, sin zona). Es la fecha principal. */
+  functionStartTime: string;
+  posterUrl: string | null;
 }
 
 // Respuesta de GET /api/tickets/summary. Los porcentajes de ocupación van de 0 a 100.

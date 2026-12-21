@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { Component } from '@angular/core';
 
 import { AdminLayoutComponent } from './admin-layout';
-import { AuthService, SESSION_KEY } from '../../services/auth.service';
+import { SESSION_KEY } from '../../services/auth.service';
 
 function render(): HTMLElement {
   localStorage.clear();
@@ -136,95 +136,51 @@ describe('AdminLayoutComponent section menu (phones)', () => {
   });
 });
 
-describe('AdminLayoutComponent account menu (phones)', () => {
+describe('AdminLayoutComponent account menu', () => {
   function setup() {
     localStorage.clear();
     localStorage.setItem(SESSION_KEY, JSON.stringify(
       { token: 't', userId: 1, name: 'Francisco', email: 'f@f.com', role: 'ADMIN' }));
     TestBed.configureTestingModule({
       imports: [AdminLayoutComponent],
-      providers: [provideRouter([{ path: 'admin', component: BlankComponent }, { path: 'admin/salas', component: BlankComponent }]),
-        provideHttpClient(), provideHttpClientTesting()]
+      providers: [provideRouter([{ path: 'admin', component: BlankComponent }]), provideHttpClient(), provideHttpClientTesting()]
     });
-    const logout = vi.spyOn(TestBed.inject(AuthService), 'logout').mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(AdminLayoutComponent);
     fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-    const toggle = () => el.querySelector<HTMLButtonElement>('.account-toggle')!;
-    const panel = () => el.querySelector<HTMLElement>('.account-panel')!;
-    return { fixture, el, toggle, panel, logout };
+    return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('shows the avatar and name as a labelled, collapsed account toggle', () => {
-    const { toggle, panel } = setup();
-    expect(toggle().getAttribute('aria-label')).toBe('Cuenta de Francisco');
-    expect(toggle().getAttribute('aria-haspopup')).toBe('menu');
-    expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    expect(toggle().getAttribute('aria-controls')).toBe(panel().id);
-    expect(toggle().querySelector('.user-avatar')!.textContent!.trim()).toBe('F');
-    expect(toggle().querySelector('.user-name')!.textContent!.trim()).toBe('Francisco');
-    expect(panel().classList.contains('open')).toBe(false);
-  });
-
-  it('keeps «Ver cartelera» outside the account menu, next to it', () => {
-    const { el, panel } = setup();
+  it('uses the shared account menu and keeps «Ver cartelera» outside of it, next to it', () => {
+    const { el } = setup();
+    const menu = el.querySelector('.topbar-right > app-account-menu')!;
+    expect(menu.querySelector('.account-toggle')).not.toBeNull();
     const link = el.querySelector<HTMLAnchorElement>('.topbar-right > a.topbar-link')!;
     expect(link.getAttribute('href')).toBe('/');
     expect(link.textContent).toContain('Ver cartelera');
-    expect(panel().textContent).not.toContain('Ver cartelera');
+    expect(menu.textContent).not.toContain('Ver cartelera');
   });
 
-  it('opens with the name and a single action: «Salir»', () => {
-    const { fixture, el, toggle, panel } = setup();
-    toggle().click();
-    fixture.detectChanges();
-    expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(panel().classList.contains('open')).toBe(true);
-    expect(panel().querySelector('.account-name')!.textContent).toContain('Francisco');
-    const items = Array.from(panel().querySelectorAll('[role="menuitem"]'));
-    expect(items.map(i => i.textContent!.trim())).toEqual(['Salir']);
-    // No second, inline «Salir» left in the top bar.
-    const salirButtons = Array.from(el.querySelectorAll('button')).filter(b => b.textContent!.trim() === 'Salir');
-    expect(salirButtons).toHaveLength(1);
+  it('has a single «Salir», inside the account menu', () => {
+    const { el } = setup();
+    const salir = Array.from(el.querySelectorAll('button')).filter(b => b.textContent!.trim() === 'Salir');
+    expect(salir).toHaveLength(1);
+    expect(salir[0].closest('.account-panel')).not.toBeNull();
   });
 
-  it('logs out from the menu and closes it', () => {
-    const { fixture, toggle, panel, logout } = setup();
-    toggle().click();
-    fixture.detectChanges();
-    panel().querySelector<HTMLButtonElement>('button[role="menuitem"]')!.click();
-    fixture.detectChanges();
-    expect(logout).toHaveBeenCalledTimes(1);
-    expect(panel().classList.contains('open')).toBe(false);
-  });
-
-  it('closes on Escape (focus back on the avatar), on an outside click and after navigating', async () => {
-    const { fixture, toggle, panel } = setup();
-    toggle().click();
-    fixture.detectChanges();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    fixture.detectChanges();
-    expect(panel().classList.contains('open')).toBe(false);
-    expect(document.activeElement).toBe(toggle());
-    toggle().click();
-    fixture.detectChanges();
-    document.body.click();
-    fixture.detectChanges();
-    expect(panel().classList.contains('open')).toBe(false);
-    toggle().click();
-    fixture.detectChanges();
-    await TestBed.inject(Router).navigateByUrl('/admin/salas');
-    fixture.detectChanges();
-    expect(panel().classList.contains('open')).toBe(false);
-  });
-
-  it('opening one menu closes the other', () => {
-    const { fixture, el, toggle, panel } = setup();
+  it('opening the account menu closes the section menu and the other way around', () => {
+    const { fixture, el } = setup();
+    const nav = () => el.querySelector('.nav-wrap')!;
+    const accountToggle = () => el.querySelector<HTMLButtonElement>('.account-toggle')!;
+    const panel = () => el.querySelector('.account-panel')!;
     el.querySelector<HTMLButtonElement>('.menu-toggle')!.click();
     fixture.detectChanges();
-    toggle().click();
+    accountToggle().click();
     fixture.detectChanges();
     expect(panel().classList.contains('open')).toBe(true);
-    expect(el.querySelector('.nav-wrap')!.classList.contains('open')).toBe(false);
+    expect(nav().classList.contains('open')).toBe(false);
+    el.querySelector<HTMLButtonElement>('.menu-toggle')!.click();
+    fixture.detectChanges();
+    expect(nav().classList.contains('open')).toBe(true);
+    expect(panel().classList.contains('open')).toBe(false);
   });
 });

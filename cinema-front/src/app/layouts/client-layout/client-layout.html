@@ -52,11 +52,7 @@
         @if (auth.isAdmin()) {
           <a class="topnav-link admin-link" routerLink="/admin">Panel de administración</a>
         }
-        <div class="user-chip">
-          <span class="user-avatar" aria-hidden="true">{{ user.name.charAt(0).toUpperCase() }}</span>
-          <span class="user-name">{{ user.name }}</span>
-        </div>
-        <button type="button" class="btn btn-secondary" (click)="auth.logout()">Salir</button>
+        <app-account-menu />
       } @else {
         <a class="btn btn-secondary" routerLink="/login">Ingresar</a>
         <a class="btn btn-primary" routerLink="/registro">Registrarse</a>

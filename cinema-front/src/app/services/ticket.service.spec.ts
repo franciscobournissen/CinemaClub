@@ -42,4 +42,18 @@ describe('TicketService', () => {
     req.flush([]);
     http.verify();
   });
+
+  it('getTicketsByUser returns the function showtime and poster fields untouched', () => {
+    const { service, http } = setup();
+    const ticket = {
+      ticketId: 1, movieTitle: 'M', roomName: '1', rowNumber: 2, colNumber: 3,
+      purchaseDate: '2026-12-19T00:40:00', functionId: 7,
+      functionStartTime: '2026-12-21T23:00:00', posterUrl: null
+    };
+    let result: unknown;
+    service.getTicketsByUser(5).subscribe(r => (result = r));
+    http.expectOne(`${environment.apiUrl}/tickets/user/5`).flush([ticket]);
+    expect(result).toEqual([ticket]);
+    http.verify();
+  });
 });

@@ -1,0 +1,82 @@
+:host {
+  display: inline-block;
+}
+
+.account {
+  position: relative;
+}
+
+.user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.user-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 44px;
+  padding: 0 var(--space-sm) 0 var(--space-xs);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-toggle:hover,
+.account-toggle[aria-expanded='true'] {
+  border-color: var(--color-accent);
+}
+
+/* Position only: look, transition and items come from the global .popover classes. */
+.account-panel {
+  position: absolute;
+  z-index: 200;
+  top: calc(100% + var(--space-xs));
+  right: 0;
+  min-width: 200px;
+}
+
+/* The toggle already shows the name, so the panel only repeats it when the toggle is avatar-only. */
+.account-name {
+  display: none;
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .account-toggle {
+    padding: 0;
+    border-width: 2px;
+    border-radius: 50%;
+  }
+
+  .account-toggle .user-name,
+  .account-toggle .chevron {
+    display: none;
+  }
+
+  .account-name {
+    display: block;
+  }
+}
